@@ -89,6 +89,16 @@ function catmull(cp) {
   out.push(cp[cp.length - 1].slice()); return out;
 }
 
+/** Stacks, the arch and the chapel rock that stand in the sea before the cliffs. */
+function planIslets() {
+  const r = rng(12), cliffy = [], out = { stacks: [] }; for (let k = 0; k < 72; k++) { const a = (k / 72) * TAU, p = shoreAt(a, -38); if (beachiness(...p) < 0.12) cliffy.push(a); }
+  const [ax, az] = shoreAt(cliffy[(cliffy.length * 0.32) | 0], -48); out.arch = { a: cliffy[(cliffy.length * 0.32) | 0], x: ax, z: az };
+  let b = cliffy[0]; const off = (q) => Math.abs(((q - 1.12 * Math.PI + 3 * Math.PI) % TAU) - Math.PI); for (const q of cliffy) if (off(q) < off(b)) b = q; const [cx, cz] = shoreAt(b, -130); out.chapel = { a: b, x: cx, z: cz };
+  cliffy.forEach((a, k) => { if (k % 3) return; const [x, z] = shoreAt(a, -20 - r() * 22), n = 1 + ((r() * 3) | 0), parts = []; if (Math.hypot(x - ax, z - az) < 42) return; for (let q = 0; q < n; q++) { const w = 3.2 + r() * 4.2; parts.push([(r() - 0.5) * 16, (r() - 0.5) * 16, w, 7 + r() * 15 * (q ? 0.6 : 1), w * (0.8 + r() * 0.4), r() * 6, k * 5 + q]); } out.stacks.push({ x, z, parts }); });
+  out.feet = [...out.stacks.flatMap((s) => s.parts.map((p) => [s.x + p[0], s.z + p[1], p[2] * 0.95])), [cx, cz, 19], ...[-1, 1].map((e) => [ax - Math.cos(Math.PI / 2 - out.arch.a) * 0 + Math.cos(-out.arch.a) * 13.5 * e, az - Math.sin(-out.arch.a) * 13.5 * e, 6])];
+  return out;
+}
+
 export function buildWorld() {
   const R = rng(77);
   const heights = new Float32Array(N * N), roadDist = new Float32Array(N * N).fill(99), laneDist = new Float32Array(N * N).fill(99), ao = new Float32Array(N * N), pave = new Float32Array(N * N), lush = new Float32Array(N * N), field = new Uint8Array(N * N);
@@ -99,6 +109,9 @@ export function buildWorld() {
     return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + N] * (1 - f) + a[o + N + 1] * f) * g;
   };
   const heightAt = (x, z) => sample(heights, x, z);
+
+  // the sea bed comes up around rocks that stand in the water
+  const islets = planIslets(); for (const [x, z, rad] of islets.feet) { const c = Math.ceil((rad + 26) / CELL), i0 = Math.round((x + HALF) / CELL - 0.5), j0 = Math.round((z + HALF) / CELL - 0.5); for (let j = j0 - c; j <= j0 + c; j++) for (let i = i0 - c; i <= i0 + c; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const d = Math.hypot(X(i) - x, X(j) - z) - rad, o = j * N + i; heights[o] = Math.max(heights[o], d < 0 ? 0.3 : Math.max(-14, 0.3 - d * 0.36 - Math.max(0, d - 7) * 0.4)); } }
 
   // ---- roads ----
   // One ring along the coast, a spine through the middle with a roundabout, and links between them. A side road always
@@ -287,6 +300,9 @@ export function buildWorld() {
     if (b < 0.45 && sample(roadDist, x, z) > 5.0 && noise(i / 26, 9.1) > -0.32 && coastRoad.main[i] > 14 && sample(laneDist, x, z) > LANE + 1.2) { walls.push([x, coastRoad.y[i], z, Math.atan2(tx, tz), R()]); addSolid({ x, z, hw: 0.35, hd: 1.05, rot: Math.atan2(tx, tz) }); } }
   for (const v of VILLAGES) for (let s = -78; s <= 78; s += 26) { const r = v.road, i = ((v.i + (s >> 1)) % r.n + r.n) % r.n, [tx, tz] = r.tan(i), sd = (s / 26) & 1 ? 1 : -1, x = r.x[i] - tz * 5.6 * sd, z = r.z[i] + tx * 5.6 * sd; if (sample(roadDist, x, z) < 5 || sample(laneDist, x, z) < 3) continue; lamps.push([x, heightAt(x, z), z, Math.atan2(tz * sd, -tx * sd)]); addSolid({ x, z, r: 0.2 }); }
 
+  // a zebra crossing by every square, where the road is clear of side roads
+  const crossings = VILLAGES.map((v) => { const r = v.road; let i = v.i; for (const o of [2, -2, 4, -4, 6, -6, 9, -9, 12, -12]) { const k = (v.i + o + r.n) % r.n, [tx, tz] = r.tan(k), clear = [6.4, -6.4].every((u) => { const x = r.x[k] - tz * u, z = r.z[k] + tx * u; return !solidsNear(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < (s.r ?? Math.max(s.hw, s.hd)) + 1) && Math.abs(heightAt(x, z) - r.y[k]) < 1.4; }); if (r.stop[k] > 16 && r.main[k] > 9 && clear) { i = k; break; } } (r.zebras ||= []).push(i); return { road: r, i, x: r.x[i], z: r.z[i], v, busy: false }; });
+
   // ---- beach life ----
   const beach = [];
   for (let k = 0, tries = 0; k < 130 && tries < 9000; tries++) { const a = R() * TAU, [x, z] = shoreAt(a, 13 + R() * 17); if (beachiness(x, z) < 0.72) continue; if (sample(roadDist, x, z) < 9 || beach.some((q) => Math.hypot(q.x - x, q.z - z) < 8.5) || heightAt(x, z) < 0.7) continue;
@@ -301,5 +317,5 @@ export function buildWorld() {
     fieldT[o * 4] = heights[o]; fieldT[o * 4 + 1] = (r - l) / (2 * CELL); fieldT[o * 4 + 2] = (d - u) / (2 * CELL); fieldT[o * 4 + 3] = roadDist[o]; lane[o] = clamp(laneDist[o] / 12, 0, 1) * 255; }
 
   const nearestRoad = (x, z) => { let best = null, bd = 1e9; for (const r of roads) for (let i = r.lane ? 6 : 0; i < r.n - (r.lane ? 6 : 0); i += 2) { const d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; best = { road: r, i }; } } best.d = Math.sqrt(bd); return best; };
-  return { heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, nearestRoad, slopeAt, coast, beachiness, villageAt, vil };
+  return { heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, vil };
 }

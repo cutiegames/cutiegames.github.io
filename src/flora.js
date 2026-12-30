@@ -1,6 +1,7 @@
 // Trees, bushes, crops, rocks and walls, each built once and strewn by the thousand.
 import { THREE, Mesher, Scatter } from './engine.js';
 import { cardMaterial, solidMaterial, grassMaterial } from './paint.js';
+import { boulder } from './scenes.js';
 import { rng, TAU, lerp } from './util.js';
 
 const BARK = [0.52, 0.40, 0.33], PALEBARK = [0.66, 0.58, 0.50];
@@ -17,7 +18,7 @@ const branch = (m, pts, r, col = BARK) => { for (let i = 0; i < pts.length - 1; 
 const SPECIES = {
   oak: { blobs: [[0, 4.2, 0, 2.3, 1.7, 2.3], [1.5, 3.5, 0.6, 1.5, 1.2, 1.5], [-1.4, 3.7, -0.7, 1.6, 1.3, 1.6], [0.1, 5.4, -0.2, 1.5, 1.1, 1.5]], cards: 120, size: 0.92, kind: 0, trunk: [[[0, -0.4, 0], [0.1, 1.4, 0], [0, 3, 0.1]], [[0, 1.8, 0], [1.2, 3.2, 0.5]], [[0, 1.6, 0], [-1.2, 3.3, -0.6]]], r: 0.3, tint: [[0.50, 0.66, 0.31], [0.58, 0.70, 0.33], [0.44, 0.61, 0.35]] },
   pine: { blobs: [[0, 6.6, 0, 2.9, 0.95, 2.9], [1.6, 6.2, 0.8, 1.6, 0.8, 1.6], [-1.5, 6.4, -0.8, 1.8, 0.8, 1.8]], cards: 105, size: 0.95, kind: 3, trunk: [[[0, -0.4, 0], [0.25, 2.6, 0.1], [0.1, 5.4, 0]], [[0.2, 4, 0], [1.5, 5.8, 0.7]], [[0.1, 4.2, 0], [-1.4, 5.9, -0.7]]], r: 0.27, bark: [0.63, 0.44, 0.33], tint: [[0.38, 0.57, 0.36], [0.45, 0.62, 0.35], [0.35, 0.53, 0.40]] },
-  cypress: { blobs: [[0, 1.7, 0, 0.72, 1.5, 0.72], [0, 3.9, 0, 0.78, 1.9, 0.78], [0, 6.2, 0, 0.5, 1.7, 0.5]], cards: 95, size: 0.56, kind: 3, trunk: [[[0, -0.4, 0], [0, 1.2, 0]]], r: 0.16, tint: [[0.29, 0.47, 0.34], [0.34, 0.51, 0.34], [0.27, 0.44, 0.36]] },
+  cypress: { blobs: [[0, 1.7, 0, 0.72, 1.5, 0.72], [0, 3.9, 0, 0.78, 1.9, 0.78], [0, 6.2, 0, 0.5, 1.7, 0.5]], cards: 120, size: 0.50, kind: 0, trunk: [[[0, -0.4, 0], [0, 1.2, 0]]], r: 0.16, tint: [[0.29, 0.47, 0.34], [0.34, 0.51, 0.34], [0.27, 0.44, 0.36]] },
   olive: { blobs: [[0.3, 2.9, 0, 1.6, 1.15, 1.6], [-0.9, 2.6, 0.5, 1.2, 0.95, 1.2], [0.6, 2.4, -0.9, 1.1, 0.9, 1.1]], cards: 100, size: 0.72, kind: 1, trunk: [[[0, -0.4, 0], [0.22, 0.7, 0.1], [-0.1, 1.5, 0]], [[0.1, 1, 0], [0.7, 2.2, -0.4]], [[0.1, 1, 0], [-0.8, 2.2, 0.4]]], r: 0.34, bark: PALEBARK, tint: [[0.60, 0.68, 0.50], [0.66, 0.72, 0.54], [0.54, 0.65, 0.49]] },
   lemon: { blobs: [[0, 2.5, 0, 1.35, 1.2, 1.35], [0.6, 2.1, 0.5, 0.9, 0.85, 0.9]], cards: 80, size: 0.62, kind: 0, trunk: [[[0, -0.4, 0], [0, 1.9, 0]]], r: 0.15, tint: [[0.42, 0.63, 0.29], [0.48, 0.67, 0.29]], fruit: [1.0, 0.83, 0.20] },
   bush: { blobs: [[0, 0.7, 0, 1.2, 0.8, 1.1], [0.8, 0.5, 0.4, 0.8, 0.6, 0.8]], cards: 46, size: 0.6, kind: 0, tint: [[0.52, 0.66, 0.33], [0.60, 0.70, 0.36], [0.45, 0.60, 0.38]] },
@@ -32,7 +33,7 @@ function palm() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); const v = 0.86 + R() * 0.3; m.push(...top, a).add(g, [0.52 * v, 0.68 * v, 0.30 * v], 6, 0.3).pop(); }
   for (let i = 0; i < 4; i++) m.ball(top[0] + Math.cos(i * 1.7) * 0.25, top[1] - 0.2, Math.sin(i * 1.7) * 0.25, 0.17, 0.2, 0.17, [0.60, 0.42, 0.26], 0, 1, undefined, 7); return m.build();
 }
-function rockGeo(seed) { const R = rng(seed), g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, off = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(); if (!off.has(k)) off.set(k, 0.72 + R() * 0.5); const s = off.get(k); p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.82, p.getZ(i) * s); } g.computeVertexNormals(); return new Mesher().add(g, [-1, 0, 0], 12, 0.9).build(); }
+const rockGeo = (seed, detail) => new Mesher().add(boulder(seed, detail, 0.8, 0), [-1, 0, 0], 12, 0.8).build();
 
 export function buildFlora(world, scene, shadowScene) {
   const out = [], card = cardMaterial(), cardS = cardMaterial(true), solid = solidMaterial({ inst: true, sway: 0 }), solidS = solidMaterial({ inst: true, shadow: true }), R = rng(31), leaf2 = solidMaterial({ inst: true, sway: 1, side: THREE.DoubleSide }), leaf2S = solidMaterial({ inst: true, sway: 1, shadow: true });
@@ -55,7 +56,7 @@ export function buildFlora(world, scene, shadowScene) {
 
   // rocks, sea walls
   const tint = (r) => { const t = r[4], v = 0.9 + ((t * 53) % 1) * 0.2, k = t < 0.5 ? [0.80, 0.70, 0.60] : t < 0.8 ? [0.74, 0.68, 0.66] : [0.86, 0.72, 0.53]; return k.map((c) => c * v); };
-  [0, 1, 2].forEach((k) => add(world.rocks.filter((_, i) => i % 3 === k).map((r) => [r[0], r[1], r[2], r[3], r[4] * TAU, r[4], ...tint(r)]), { near: rockGeo(k + 3), mat: solid, shadowMat: solidS, radius: 1.3 }));
+  [0, 1, 2].forEach((k) => add(world.rocks.filter((_, i) => i % 3 === k).map((r) => [r[0], r[1], r[2], r[3], r[4] * TAU, r[4], ...tint(r)]), { near: rockGeo(k + 3, 4), far: rockGeo(k + 3, 1), shadowGeo: rockGeo(k + 3, 1), range: 60, mat: solid, shadowMat: solidS, radius: 1.3 }));
   const w = new Mesher(); w.box(0, 0.32, 0, 0.6, 1.3, 2.12, [0.80, 0.73, 0.64], 5, 0.7); w.box(0, 1.0, 0, 0.74, 0.14, 2.14, [0.90, 0.85, 0.76], 5, 0.8); add(world.walls.map((v) => [v[0], v[1], v[2], 1, v[3], v[4], 1, 1, 1]), { near: w.build(), mat: solid, shadowMat: solidS, radius: 1.6, cut: 420 });
 
   // grass and flowers
