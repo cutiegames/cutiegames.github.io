@@ -73,13 +73,13 @@ export class Scatter {
     this.near = mk(near, mat, scene); this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
   update(cam, planes, focus, sr, reach = 1) {
-    const d = this.d, R = this.range * this.range * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); for (const l of this.lists) l.n = 0;
-    const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; };
+    const d = this.d, R = this.range * this.range * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); let grow = 1; for (const l of this.lists) l.n = 0;
+    const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; };
     for (let i = 0, o = 0; i < this.n; i++, o += 9) {
-      const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue;
+      const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue; grow = q > C * 0.64 ? 1 - ((Math.sqrt(q / C) - 0.8) / 0.2) ** 2 : 1; // far things grow in slowly instead of appearing
       if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o);
       let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
-      if (on) put(q < R || !this.far ? this.near : this.far, o);
+      if (on) put(q < R * (0.75 + 0.5 * (d[o + 5] % 1)) || !this.far ? this.near : this.far, o);
     }
     for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (pl) { if (l.n) pl.tex.needsUpdate = true; } else if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
   }

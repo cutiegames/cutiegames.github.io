@@ -64,9 +64,9 @@ export function buildLife(world, scene, shadowScene) {
 
   dressRoads({ world, geos, put });
   const HERD = ['sheep', 'goat', 'brown', 'cow', 'donkey'];
-  const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 42 }; };
+  const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 62 }; };
   const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { pool, near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
-  for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE].includes(n); add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 210 : 330 }); }
+  for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE].includes(n); add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 380 : 520 }); }
   // things that move about
   const sailM = solidMaterial({ inst: true, pool: 1, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55, shadow: true });
   const herdM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1 }), herdS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1, shadow: true });

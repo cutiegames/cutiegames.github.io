@@ -280,11 +280,11 @@ export function cardMaterial(shadow) {
 }
 
 /** Grass and meadow flowers: a carpet that travels with the eye; every clump finds its own ground. */
-export function grassMaterial(flowers, T) {
+export function grassMaterial(flowers, T, afar = false) {
   return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT;
   void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
     float crop = m.a * 255. / 80., grow = smoothstep(${ROAD_HALF} + 1.1, ${ROAD_HALF} + 2.6, f.a + (nz.r - .5) * 3.) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(w)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.75, .55, sl) * (crop > .5 ? .35 : 1.);
-    float s = grow * smoothstep(${T / 2}., ${(T * 0.36).toFixed(2)}, r); ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
+    float s = grow * smoothstep(${T / 2}., ${(T * (afar ? 0.30 : 0.36)).toFixed(2)}, r)${afar ? ' * smoothstep(23., 39., r) * mix(1.35, 2.1, smoothstep(40., 100., r))' : ''}; ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
     vec3 p = position; float a = iG.z * 40.; vec2 xz = rot(p.xz, a); float g = sin(uTime * 1.7 + w.x * .23 + w.y * .17) + .6 * sin(uTime * 3.3 + w.x * .9); vec2 push = w - uVan.xy; float pl = length(push), fl = smoothstep(2.4, 1.1, pl);
     vec3 o = vec3(w.x, groundAt(w), w.y); o.xz += xz * s + (vec2(.8, .5) * g * .10 + push / max(pl, .1) * fl * .5) * p.y * s; o.y += p.y * s * (1. - .65 * fl); vW = o; vT = aTip.x; vN = normalize(vec3(-f.g, 1., -f.b));
     vec3 c = meadow(w, f.gb, m.b, (fract(iG.z * 3.1) - .5) * .12);

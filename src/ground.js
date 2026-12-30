@@ -33,9 +33,9 @@ export function buildGround(world, scene) {
   const sea = new THREE.Mesh(grid(44, 38, 2), waterMaterial(false)); sea.frustumCulled = false; scene.add(sea);
   const lg = new THREE.CircleGeometry(62, 40); lg.rotateX(-Math.PI / 2); const lake = new THREE.Mesh(lg, waterMaterial(true)); lake.position.set(world.lake.x, world.lake.level, world.lake.z); lake.updateMatrixWorld(); scene.add(lake);
   const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); const sky = new THREE.Mesh(st, skyMaterial()); sky.frustumCulled = false; sky.renderOrder = 10; scene.add(sky);
-  return { update(cam, frustum) {
+  return { update(cam, frustum, far = 1) {
     for (const l of lods) l.n = 0;
-    for (const p of patches) { box.min.set(p.x, p.lo, p.z); box.max.set(p.x + PATCH, p.hi, p.z + PATCH); if (!frustum.intersectsBox(box)) continue; const dx = Math.max(Math.abs(cam.x - p.x - 50) - 50, 0), dz = Math.max(Math.abs(cam.z - p.z - 50) - 50, 0), d = Math.hypot(dx, dz), l = lods[d < 70 ? 0 : d < 190 ? 1 : d < 480 ? 2 : 3]; l.buf.array.set([p.x, p.z, PATCH], l.n++ * 3); }
+    for (const p of patches) { box.min.set(p.x, p.lo, p.z); box.max.set(p.x + PATCH, p.hi, p.z + PATCH); if (!frustum.intersectsBox(box)) continue; const dx = Math.max(Math.abs(cam.x - p.x - 50) - 50, 0), dz = Math.max(Math.abs(cam.z - p.z - 50) - 50, 0), d = Math.hypot(dx, dz), l = lods[d < 70 * far ? 0 : d < 190 * far ? 1 : d < 480 * far ? 2 : 3]; l.buf.array.set([p.x, p.z, PATCH], l.n++ * 3); }
     for (const l of lods) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; l.buf.needsUpdate = true; }
     sea.material.uniforms.uGrid.value.set(Math.round(cam.x / 2) * 2, Math.round(cam.z / 2) * 2, 0);
   }, sky, sea };
