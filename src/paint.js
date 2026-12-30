@@ -251,7 +251,7 @@ const PLACE = /* glsl */ `
   #endif
   vec2 xz = rot(p.xz, yaw);
   #if STRIDE_ON
-    if (doing < .5 || doing == 3.) o.y += abs(sin(gait)) * (doing == 3. ? .13 : .035);
+    if (doing == 3.) o.y += abs(sin(gait)) * .13; else if (doing < .5) { float lg = sin(gait); o.y -= .055 * s * lg * lg; } /* walking, the body sinks as the legs open, so that a foot is always on the ground */
   #endif
   #if SOFT
     vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ o.xz += across * (s0 < 0. ? -push : push); o.y = max(o.y, groundAt(o.xz)) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
