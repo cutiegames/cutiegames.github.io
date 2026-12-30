@@ -7,7 +7,7 @@ export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 #define TAU 6.2831853
 #define sat(x) clamp(x, 0., 1.)
-uniform float uTime, uGlow, uNight, uPx, uVanY; uniform vec4 uBeam; // van place, way it points
+uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam; // van place, way it points
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed

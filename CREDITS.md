@@ -27,7 +27,7 @@ SOFTWARE.
 
 ```
 
-The leafy crowns, leaf sprays, blades of grass, stones and the painted light on them follow [Anime Meadow](https://github.com/andrewtdiz/anime-meadow) by Andrew DiZenzo (MIT), rebuilt for this game.
+The leafy crowns, leaf sprays, blades of grass, stones, the painted light on them, the waterfalls and the things that drift on the wind follow [Anime Meadow](https://github.com/andrewtdiz/anime-meadow) by Andrew DiZenzo (MIT), rebuilt for this game.
 
 ```
 MIT License

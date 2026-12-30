@@ -377,7 +377,7 @@ export function bladeMaterial(T, inner, outer, thick, tall) {
 }
 
 /** One of every material the island uses, so that their shaders can be prepared ahead of time. The sources have to match those asked for later. */
-export function everyPaint() {
+export function everyPaint() { /* petals and waterfalls are in the scene from the start and compile with it */
   const both = THREE.DoubleSide, pool = (o) => solidMaterial({ inst: true, pool: 1, ...o }), critter = { critter: 1, soft: 1 };
   return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a)), bladeMaterial(46, 0, 27, 0.022, 0.52), bladeMaterial(128, 19, 74, 0.062, 0.56)], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
     solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ hero: 1 }), solidMaterial({ hero: 1, shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
