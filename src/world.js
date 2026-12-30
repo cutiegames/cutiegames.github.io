@@ -306,7 +306,7 @@ export function buildWorld() {
 
   // ---- beach life ----
   const beach = [];
-  for (let k = 0, tries = 0; k < 130 && tries < 9000; tries++) { const a = R() * TAU, [x, z] = shoreAt(a, 13 + R() * 17); if (beachiness(x, z) < 0.72) continue; if (sample(roadDist, x, z) < 9 || beach.some((q) => Math.hypot(q.x - x, q.z - z) < 8.5) || heightAt(x, z) < 0.7) continue;
+  for (let k = 0, tries = 0; k < 130 && tries < 9000; tries++) { const a = R() * TAU, [x, z] = shoreAt(a, 13 + R() * 17); if (beachiness(x, z) < 0.72) continue; if (sample(roadDist, x, z) < 9 || beach.some((q) => Math.hypot(q.x - x, q.z - z) < 8.5) || heightAt(x, z) < 0.7 || Math.max(slopeAt(x, z), slopeAt(x + 3, z), slopeAt(x - 3, z), slopeAt(x, z + 3), slopeAt(x, z - 3)) > 0.24) continue; /* nobody sunbathes on a rock face */
     // face the sea
     const g = 3, sx = coast(x - g, z) - coast(x + g, z), sz = coast(x, z - g) - coast(x, z + g); beach.push({ x, z, y: heightAt(x, z), rot: Math.atan2(sx, sz), seed: R(), k: k++ }); }
 
