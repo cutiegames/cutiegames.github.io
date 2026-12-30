@@ -241,7 +241,7 @@ export function buildWorld() {
 
   // ---- plants ----
   const plants = []; // [species, x, y, z, scale, hue]
-  const SP = (s, x, z, scale, solid = 0.35, shade = 2.6) => { const y = heightAt(x, z); plants.push([s, x, y, z, scale, R()]); if (solid) addSolid({ x, z, r: solid * scale }); if (shade) stamp(x, z, shade * scale * 1.5, (o, d) => { ao[o] = Math.max(ao[o], 0.75 * smooth(shade * scale * 1.5, shade * scale * 0.4, d)); }); };
+  const SP = (s, x, z, scale, solid = 0.35, shade = 2.6) => { const y = heightAt(x, z), own = R(); if (s !== 'bougain' && Math.hypot(heightAt(x + 1.5, z) - heightAt(x - 1.5, z), heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) > 3) return; /* nothing grows out of a cliff face */ plants.push([s, x, y, z, scale, own]); if (solid) addSolid({ x, z, r: solid * scale }); if (shade) stamp(x, z, shade * scale * 1.5, (o, d) => { ao[o] = Math.max(ao[o], 0.75 * smooth(shade * scale * 1.5, shade * scale * 0.4, d)); }); };
   const slopeAt = (x, z) => Math.hypot(heightAt(x + 2, z) - heightAt(x - 2, z), heightAt(x, z + 2) - heightAt(x, z - 2)) / 4;
   const free = (x, z, road, house) => sample(roadDist, x, z) > road && sample(laneDist, x, z) > LANE + 0.7 && houses.every((h) => Math.abs(h.x - x) > 14 || Math.abs(h.z - z) > 14 || Math.hypot(h.x - x, h.z - z) > Math.max(h.w, h.d) * 0.62 + house) && plazas.every((p) => Math.hypot(p.x - x, p.z - z) > p.r + 1.5);
   const at = (x, z) => clamp(((z + HALF) / CELL) | 0, 0, N - 1) * N + clamp(((x + HALF) / CELL) | 0, 0, N - 1);
