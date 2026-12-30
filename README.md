@@ -27,3 +27,8 @@ On a phone or tablet, touch controls appear by themselves.
 
 ## Change it
 The source is in `src/`. Run `npm install` once, then `npm run build` to write a new `index.html`.
+
+## Also on the controls
+
+- **G** (or D-pad left) opens the big map: pick a village, follow the dots or let the raccoon drive there.
+- **C** (or Y) steps through nine views, among them the raccoon's eyes, the passenger seat, the back seat and the bonnet. The right stick or a mouse drag looks around in all of them.

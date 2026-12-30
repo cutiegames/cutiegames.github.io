@@ -89,7 +89,7 @@ export const SKYFN = CLOUDS + /* glsl */ `
 vec3 skyWash(float h) { vec3 c = mix(uSkyLow, mix(uSkyLow, uSkyMid, .55), smoothstep(0., .13, h)); c = mix(c, uSkyMid, smoothstep(.08, .28, h)); return mix(c, uSkyTop, smoothstep(.22, .85, h)); }
 // Cloud paint: violet-grey undersides, a warm body and thick cream where the sun lands.
 vec3 cloudPaint(vec4 k, float s, float wob, float wide) {
-  float v = k.r + wob; vec3 low = mix(vec3(.70, .75, .87), uShade * 1.12, .5), mid = mix(vec3(.86, .885, .94), uSunCol * vec3(.92, .90, .93), .5), top = mix(vec3(1., .985, .95), uSunCol * 1.02, .55);
+  float v = k.r + wob; vec3 low = mix(vec3(.70, .75, .87), uShade * 1.12, .5), mid = mix(vec3(.86, .885, .94), uSunCol * vec3(.94, .90, .95), .5 + .35 * uGlow), top = mix(vec3(1., .985, .95), uSunCol * vec3(1.06, 1.02, 1.), .55 + .4 * uGlow);
   vec3 c = mix(low, mix(low, mid, .6), smoothstep(.16, .30, v)); c = mix(c, mid, smoothstep(.34, .46, v)); c = mix(c, top, smoothstep(.54, .72, v)); c = mix(c, top * 1.03, smoothstep(.80, .92, v));
   c = mix(c, c * mix(vec3(.96, .95, 1.), vec3(1.03, 1.01, .97), smoothstep(.4, .6, wide)), .8); c += uSunCol * vec3(1., .85, .6) * .28 * pow(s, 7.) * (1. - k.a * .5); return mix(c, mix(uSkyLow, uAir, .4), smoothstep(.25, 1., k.b) * .75); }
 vec3 skySoft(vec3 d) { float h = max(d.y, 0.), s = sat(dot(d, uSun)); d.y = max(d.y, .03); vec4 k = cloudsAt(normalize(d), vec2(0.)); return mix(skyWash(h), cloudPaint(k, s, 0., .5), k.a) + uSunCol * vec3(.16, .12, .05) * pow(s, 10.); }`;
@@ -131,7 +131,7 @@ export function waterMaterial(lake) {
     float k = shore / 9. + uTime / 6.2 + textureLod(uNoise, p / 130., 1.).r * 2.6, w = fract(k), id = floor(k); float size = textureLod(uNoise, p / 57. + id * .37, 1.).g, line = smoothstep(.0, .05, w) * smoothstep(.34, .06, w), zone = smoothstep(30., 17., shore) * smoothstep(3., 7., shore) * (1. - steep) * smoothstep(.38, .52, size);
     c = mix(c, c * vec3(.72, .86, .88), smoothstep(.86, 1., w) * zone * .8); foam = max(foam, zone * line * smoothstep(.30, .5, holes + .5 * smoothstep(.16, .04, w)));
     float collar = smoothstep(4.6, .3, away > 1088. ? 99. : d * 1.25 + (nz.r - .5) * 5. + .9 * sin(uTime * .9 + nz.g * 22.)) * steep; foam = max(foam, collar * smoothstep(.28, .5, holes + .3));
-    float crest = smoothstep(.30, .52, sw.x + (broad.r - .5) * .9 + (r2.g - .5) * .5) * smoothstep(.44, .56, holes * .45 + r1.g * .7) * smoothstep(3., 8., d) * midW, far = smoothstep(.62, .66, r2.g * .6 + r3.g * .35 + (broad.r - .5) * .35) * smoothstep(4., 9., d) * smoothstep(1500., 200., dist); foam = max(foam, max(crest * .85, far * .55));`}
+    float crest = smoothstep(.40, .62, sw.x + (broad.r - .5) * .9 + (r2.g - .5) * .5) * smoothstep(.44, .56, holes * .45 + r1.g * .7) * smoothstep(3., 8., d) * midW, far = smoothstep(.66, .70, r2.g * .6 + r3.g * .35 + (broad.r - .5) * .35) * smoothstep(4., 9., d) * smoothstep(1500., 200., dist); foam = max(foam, max(crest * .8, far * .45 * smoothstep(30., 140., dist)));`}
     vec3 fc = mix(vec3(.80, .86, .95), vec3(.99, .98, .955), smoothstep(.2, .7, foam)) * mix(uShade * 1.12, uSunCol, sh); c = mix(c, fc, sat(foam));
     c = mix(c, uAir, smoothstep(700., 4200., dist) * .7);
     put(c, wn, .5, 0., .5);
@@ -173,13 +173,25 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   else if (part < 4.5) q = spinX(q, sin(walk) * amount); else if (part < 5.5) q = spinX(q, -sin(walk) * amount);
   else if (part < 6.5) q = spinZ(q, (.15 + .75 * sin(t * 7.)) * sign(q.x));
   else if (part < 7.5) { float l = length(q); q += vec3(sin(uTime * 7. + l * 6.) * .12, sin(uTime * 9. + l * 7. + 1.) * .16, 0.) * l * (.35 + wind); }
-  else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7); 
+  else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7);
+#if BOAT
+  else if (part < 10.5) q = spinY(q, iC.x * (.95 + .04 * sin(uTime * 2.3 + seed * 30.))) * vec3(iC.x > 0. ? 1. : -1., 1., 1.);
+#endif
+
   p = aPivot + q;
 }`;
 const PLACE = /* glsl */ `
 #ifdef INST
-  vec3 o = iA.xyz; float s = iA.w, seed = iB.y; vec3 tint = iC; animate(p, n, seed, uTime * 5. + seed * 9., .0, 0.); vec3 loc = p;
-  float yaw = iB.x; vec2 xz = rot(p.xz, yaw); 
+  vec3 o = iA.xyz; float s = iA.w, seed = iB.y; vec3 tint = iC; animate(p, n, seed, uTime * 7. + seed * 9., STRIDE, 0.); vec3 loc = p;
+  float yaw = iB.x;
+  #if BOAT
+    vec3 sw = swell(o.xz, uTime) * smoothstep(-.8, -5., fieldAt(o.xz).r); vec2 fw = rot(vec2(0., 1.), yaw), rt = rot(vec2(1., 0.), yaw); float wake = step(10.5, aMat.z), lean = iC.y + dot(sw.yz, rt) * .8, trim = -dot(sw.yz, fw) * .9;
+    if (wake < .5) { p = spinX(p, trim); p = spinZ(p, lean); n = spinZ(spinX(n, trim), lean); o.y += sw.x * .85; } else if (iC.z < .5) p *= 0.;
+  #endif
+  vec2 xz = rot(p.xz, yaw);
+  #if STRIDE_ON
+    o.y += abs(sin(uTime * 7. + seed * 9.)) * .05;
+  #endif
   #if SOFT
     vec2 aw = o.xz - uVan.xy; float l = length(aw), push = smoothstep(4.2, 1.6, l); o.xz += aw / max(l, .1) * push * 2.4; o.y = max(o.y, groundAt(o.xz)) + push * CRITTER * (.5 + .4 * abs(sin(uTime * 9.)));
     float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
@@ -187,13 +199,17 @@ const PLACE = /* glsl */ `
   #if SWAY
     xz += vec2(.8, .5) * sin(uTime * 1.3 + o.x * .2 + o.z * .13) * .02 * p.y * p.y * .25;
   #endif
-  vec3 w = o + vec3(xz.x, p.y, xz.y) * s; vec2 nx = rot(n.xz, yaw); n = vec3(nx.x, n.y, nx.y);
+  vec3 w = o + vec3(xz.x, p.y, xz.y) * s;
+  #if BOAT
+    if (wake > .5) w.y = swell(w.xz, uTime).x + .07;
+  #endif
+  vec2 nx = rot(n.xz, yaw); n = vec3(nx.x, n.y, nx.y);
 #else
   float seed = uPose.x; vec3 tint = uTint; animate(p, n, seed, uPose.y, uPose.z, uPose.w); vec3 loc = p; vec3 w = (modelMatrix * vec4(p, 1.)).xyz; n = mat3(modelMatrix) * n;
 #endif
 `;
-export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, shadow = false, side } = {}) {
-  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, ...(inst ? { INST: 1 } : {}) };
+export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, shadow = false, side } = {}) {
+  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}) };
   const uniforms = inst ? {} : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
   if (shadow) return material(MOVE + /* glsl */ `void main() { vec3 p = position, n = normal; ${PLACE} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `void main() {}`, { defines, uniforms, shadow: true, side: THREE.DoubleSide, colorWrite: false });
   return material(MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed;
@@ -202,6 +218,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
   void main() {
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
+    if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float q = texture(uCell, vW.xz / 7.).r + (texture(uDab, vW.xz / 3.).r - .5) * .4; if (q > (.34 - .26 * t) * mix(.55, 1.3, smoothstep(.3, .9, e)) || e > .98 - .1 * h12(floor(vW.xz * 5.)) ) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
     if (mat == 2.) { // fur: short strokes laid down the body
       dab = dabsOn(L * vec3(1., .42, 1.), ln, .9); vec4 f2 = dabsOn(L * vec3(1., .3, 1.), ln, .23); wob = (dab.r - .5) * .55 + (f2.g - .5) * .5 * smoothstep(16., 5., dist); c *= 1. + (dab.g - .5) * .30 + (f2.r - .5) * .32 * smoothstep(16., 5., dist);
       float rim = pow(1. - max(dot(n, V), 0.), 2.5); c = washes(c, ndl, sh, wob * .6); c += rim * .22 * uSunCol * mix(.4, 1., sh); }

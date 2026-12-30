@@ -20,7 +20,7 @@ export function draw(renderer, mat, target, layer = 0) { passMesh.material = mat
 
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.j = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
   get m() { return this.stack[this.stack.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) { const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')); e.scale(new THREE.Vector3(s, s, s)); e.setPosition(x, y, z); this.stack.push(this.m.clone().multiply(e)); return this; }
   pop() { this.stack.pop(); return this; }
@@ -31,7 +31,8 @@ export class Mesher {
     const pos = geo.attributes.position, nor = geo.attributes.normal, base = this.p.length / 3, m = this.m, nm = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(), w = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) { q.fromBufferAttribute(pos, i); w.fromBufferAttribute(nor, i); const c = fn ? fn(q, w) || col : col; q.applyMatrix4(m); w.applyMatrix3(nm).normalize();
       this.p.push(q.x, q.y, q.z); this.n.push(w.x, w.y, w.z); this.c.push(c[0], c[1], c[2]); this.a.push(mat, ink, this.part); this.v.push(...this.pivot); }
-    if (geo.index) for (const k of geo.index.array) this.i.push(base + k); else for (let i = 0; i < pos.count; i++) this.i.push(base + i);
+    let to = this.i; if (this.split) { geo.computeBoundingBox(); const b = geo.boundingBox.getSize(new THREE.Vector3()), sc = Math.cbrt(Math.abs(m.determinant())); if (Math.hypot(b.x, b.y, b.z) * sc < 1.25) to = this.j; } // small things are only drawn close by
+    if (geo.index) for (const k of geo.index.array) to.push(base + k); else for (let i = 0; i < pos.count; i++) to.push(base + i);
     return this;
   }
   at(x, y, z, geo, col, mat, ink, fn, r = [0, 0, 0]) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn); return this.pop(); }
@@ -46,6 +47,7 @@ export class Mesher {
   build() {
     const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k);
     g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('aCol', f(this.c, 3)); g.setAttribute('aMat', f(this.a, 3)); g.setAttribute('aPivot', f(this.v, 3));
+    g.userData.core = this.i.length; for (const k of this.j) this.i.push(k);
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return g;
   }
 }
