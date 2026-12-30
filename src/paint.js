@@ -164,7 +164,9 @@ export function skyMaterial() {
       c = mix(c, cloudPaint(k, s, (d1.r - .5) * .11 + (d2.g - .5) * .05, n1.r), k.a); }
     // other islands, far away
     float r1 = 1.6 * smoothstep(.5, .75, textureLod(uNoise, vec2(az / 180., .31), 1.).g) * (1. + .5 * textureLod(uNoise, vec2(az / 24., .7), 0.).r) , r2 = 2.6 * smoothstep(.55, .78, textureLod(uNoise, vec2(az / 360. + .4, .62), 1.).r) * (.7 + .7 * textureLod(uNoise, vec2(az / 36., .2), 0.).g);
-    float aa = fwidth(el) * 1.2; c = mix(c, mix(uAir, uSkyMid * vec3(.80, .86, .95), .55), smoothstep(aa, -aa, el - r2) * .9); c = mix(c, mix(uAir, vec3(.46, .60, .66), .55), smoothstep(aa, -aa, el - r1) * .95);
+    float aa = fwidth(el) * 1.2, in2 = smoothstep(aa, -aa, el - r2), in1 = smoothstep(aa, -aa, el - r1); vec3 day = mix(uShade, uSunCol, .5) * 1.13; c = mix(c, mix(uAir, uSkyMid * vec3(.80, .86, .95), .55), in2 * .9);
+    if (in1 + in2 > 0.) { float fold = textureLod(uNoise, vec2(az / 26. + el * .05, el * .05 + .37), 0.).g + (textureLod(uDab, vec2(az / 9., el * .4), 0.).r - .5) * .16; c *= 1. + in2 * .09 * (smoothstep(.40, .60, fold) - .5); c = mix(c, mix(uAir, vec3(.44, .58, .64) * day, .58) * (1. + .11 * (smoothstep(.40, .60, fold) - .5)), in1 * .95);
+      vec2 at = vec2(az * 5., el * 9.), id = floor(at); float home = step(.80, h12(id)) * step(.52, textureLod(uNoise, vec2(az / 60., .9), 0.).r) * smoothstep(.36, .2, length((fract(at) - .5) * vec2(1., .8))) * smoothstep(.62, .3, el) * smoothstep(.0, .1, el) * max(in1, in2 * .8); c = mix(c, mix(uSunCol * vec3(.98, .97, .95), vec3(1., .80, .46), uGlow), home * .8); }
     put(mix(c, uAir, smoothstep(.15, -.05, el)), vec3(0., 1., 0.), cov, 0., 0.);
   }`, { uniforms: { uInv: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 }

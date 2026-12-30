@@ -6,7 +6,7 @@ export const HOURS = [
   { name: 'Midday', az: 215, el: 56, sun: [1.04, 1.01, 0.955], shade: [0.70, 0.76, 0.94], air: [0.70, 0.83, 0.91], top: [0.25, 0.52, 0.81], mid: [0.50, 0.75, 0.90], low: [0.86, 0.93, 0.93], glow: 0, night: 0, grade: [1.08, 0.08, 0.7] },
   { name: 'Golden hour', az: 262, el: 21, sun: [1.10, 0.92, 0.70], shade: [0.68, 0.67, 0.86], air: [0.93, 0.83, 0.74], top: [0.37, 0.56, 0.79], mid: [0.67, 0.79, 0.87], low: [1.0, 0.86, 0.68], glow: 0.25, night: 0, grade: [1.07, 0.06, 1.2] },
   { name: 'Dusk', az: 284, el: 9, sun: [0.98, 0.70, 0.62], shade: [0.52, 0.53, 0.77], air: [0.71, 0.62, 0.75], top: [0.23, 0.31, 0.58], mid: [0.60, 0.55, 0.74], low: [1.0, 0.72, 0.60], glow: 1, night: 0, grade: [1.08, 0.06, 1.1] },
-  { name: 'Moonlight', az: 165, el: 38, sun: [0.60, 0.70, 0.92], shade: [0.25, 0.30, 0.55], air: [0.20, 0.28, 0.48], top: [0.055, 0.085, 0.24], mid: [0.12, 0.19, 0.42], low: [0.30, 0.38, 0.62], glow: 1, night: 1, grade: [1.12, 0.05, 0.55] },
+  { name: 'Moonlight', az: 165, el: 38, sun: [0.60, 0.70, 0.92], shade: [0.32, 0.40, 0.68], air: [0.20, 0.28, 0.48], top: [0.055, 0.085, 0.24], mid: [0.12, 0.19, 0.42], low: [0.30, 0.38, 0.62], glow: 1, night: 1, grade: [1.12, 0.05, 0.55] },
 ];
 const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], t)) : lerp(a, b, t));
 export function setHour(h) { // wraps around
