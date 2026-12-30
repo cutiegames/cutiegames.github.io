@@ -117,10 +117,10 @@ export function roadWheel() {
     m.at(0, 0, 0, ring([[0.150, s * w * 0.62], [0.146, s * w * 0.86], [0.120, s * w * 1.12], [0.070, s * w * 1.30], [0.052, s * w * 1.30], [0.046, s * w * 1.40], [0.0, s * w * 1.44]], s), CHROME, 7, 0.8, null, TURN); }
   return m.build();
 }
-/** The race wheel: nearly twice as wide, low tyre, deep rim, five split spokes, brake disc behind. */
-export function raceWheel() {
-  const m = new Mesher(), w = 0.185, GOLD = [0.95, 0.74, 0.32]; m.at(0, 0, 0, ring([[0.300, -w * 0.93], [0.325, -w], [0.372, -w * 0.99], [0.395, -w * 0.88], [0.402, -w * 0.5], [0.403, 0], [0.402, w * 0.5], [0.395, w * 0.88], [0.372, w * 0.99], [0.325, w], [0.300, w * 0.93]]), [0.175, 0.165, 0.195], 0, 0.9, null, TURN);
-  for (const x of [-0.42, 0, 0.42]) m.at(0, 0, 0, ring([[0.4035, w * (x - 0.05)], [0.4055, w * (x - 0.03)], [0.4055, w * (x + 0.03)], [0.4035, w * (x + 0.05)]]), [0.09, 0.085, 0.11], 0, 0, null, TURN); // rain grooves
+/** The race wheel: a fat slick three times as wide (w is half its width), low tyre, deep rim, five split spokes, brake disc behind. */
+export function raceWheel(w) {
+  const m = new Mesher(), GOLD = [0.95, 0.74, 0.32]; m.at(0, 0, 0, ring([[0.300, -w * 0.93], [0.325, -w], [0.372, -w * 0.99], [0.395, -w * 0.88], [0.402, -w * 0.5], [0.403, 0], [0.402, w * 0.5], [0.395, w * 0.88], [0.372, w * 0.99], [0.325, w], [0.300, w * 0.93]]), [0.175, 0.165, 0.195], 0, 0.9, null, TURN);
+  for (const x of [-0.56, -0.19, 0.19, 0.56]) m.at(0, 0, 0, ring([[0.4025, w * (x - 0.045)], [0.4050, w * (x - 0.03)], [0.4050, w * (x + 0.03)], [0.4025, w * (x + 0.045)]]), [0.09, 0.085, 0.11], 0, 0, null, TURN); // rain grooves
   for (const s of [1, -1]) { // sticker on the sidewall, twice round
     for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) { const a = k * Math.PI + (i - 3) * 0.145; m.box(s * w * 1.002, Math.cos(a) * 0.350, Math.sin(a) * 0.350, 0.006, 0.026, 0.030, [0.98, 0.93, 0.80], 0, 0, [a, 0, 0]); }
     m.at(0, 0, 0, ring([[0.302, s * w * 0.90], [0.306, s * w * 0.99], [0.294, s * w * 1.02], [0.280, s * w * 0.95], [0.268, s * w * 0.70], [0.262, s * w * 0.05], [0.262, 0]], s), CHROME, 7, 0.6, null, TURN); m.cyl(s * w * 0.18, 0, 0, 0.20, 0.20, 0.022, [0.56, 0.56, 0.60], 7, 0.5, [0, 0, Math.PI / 2], 28); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; m.cyl(s * w * 0.25, Math.cos(a) * 0.155, Math.sin(a) * 0.155, 0.009, 0.009, 0.010, WELL, 0, 0, [0, 0, Math.PI / 2], 6); }

@@ -182,7 +182,25 @@ in vec4 iA; in vec2 iB; in vec3 iC;
 uniform vec4 uPose; uniform vec3 uTint; // x seed, y walk phase, z walk amount, w wind
 #endif
 vec3 spinX(vec3 p, float a) { return vec3(p.x, rot(p.yz, -a)); } vec3 spinY(vec3 p, float a) { vec2 q = rot(p.xz, a); return vec3(q.x, p.y, q.y); } vec3 spinZ(vec3 p, float a) { return vec3(rot(p.xy, -a), p.z); }
+#if HERO // the five friends up close: src/friends.js gives the numbers. x of a part's pivot tells left from right
+uniform vec4 uFace[4]; // blink, gaze x, gaze y, jaw | head turn, nod, tilt, brow | arm left, arm right, ears, glasses | neck, squint
+void hero(inout vec3 p, inout vec3 n, float seed, float wind) {
+  float k = floor(aMat.z + .5), sd = aPivot.x < 0. ? -1. : 1., t = uTime + seed * 40.; vec3 q = p - aPivot; if (k < 20.5) { float b = sin(t * 2.1) * .012; p.xz *= 1. + b * smoothstep(.1, .5, p.y); return; }
+  float rx = 0., ry = 0., rz = 0.;
+  if (k == 22.) { rx = mix(-.98, 1.02, clamp(uFace[0].x, -.3, 1.)) - .10 * uFace[1].w; rz = uFace[1].w * -.22 * sd * (uFace[1].w < 0. ? 1.6 : .7); }
+  else if (k == 29.) rx = mix(.95, .28, uFace[3].w); else if (k == 23.) { ry = uFace[0].y; rx = uFace[0].z; } else if (k == 24.) rx = uFace[0].w * .52;
+  else if (k == 25. || k == 26.) { float s = k == 25. ? 1. : -1.; rz = uFace[2].z * s * .95; rx = -uFace[2].z * .30; ry = -uFace[2].z * s * .25; } else if (k == 27.) { q.y += uFace[1].w * .030; rz = uFace[1].w * .30 * -sd; }
+  else if (k == 28.) { rx = -uFace[2].w; q.y += uFace[2].w * .06; } else if (k == 31.) rx = uFace[2].x; else if (k == 32.) rx = uFace[2].y;
+  else if (k == 34.) { float l = length(q); vec3 d = vec3(sin(uTime * 7. + l * 7.) * .10, sin(uTime * 9. + l * 8. + 1.) * .12 + wind * .75, -wind * .9) * l; q += d * (.25 + wind * .9) * smoothstep(0., .12, l); }
+  q = spinY(spinX(spinZ(q, rz), rx), ry); n = spinY(spinX(spinZ(n, rz), rx), ry); p = aPivot + q; if (k > 30.5) return;
+  vec3 c = uFace[3].xyz; q = spinY(spinX(spinZ(p - c, uFace[1].z), uFace[1].y), uFace[1].x); n = spinY(spinX(spinZ(n, uFace[1].z), uFace[1].y), uFace[1].x); p = c + q; p.y += .008 * sin(t * 2.1);
+}
+#endif
 void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, float wind) {
+  
+#if HERO
+  hero(p, n, seed, wind); return;
+#endif
   float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; return; }
   if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3); q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
   else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
@@ -232,15 +250,15 @@ const PLACE = /* glsl */ `
   float seed = uPose.x; vec3 tint = uTint; animate(p, n, seed, uPose.y, uPose.z, uPose.w); vec3 loc = p; vec3 w = (modelMatrix * vec4(p, 1.)).xyz; n = mat3(modelMatrix) * n;
 #endif
 `;
-export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, graze = 0, pool = 0, shadow = false, side } = {}) {
-  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}), ...(pool ? { POOL: 1 } : {}) };
-  const uniforms = inst ? (pool ? { uPool: U.uPool } : {}) : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, graze = 0, pool = 0, hero = 0, shadow = false, side } = {}) {
+  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, HERO: hero, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}), ...(pool ? { POOL: 1 } : {}) };
+  const uniforms = inst ? (pool ? { uPool: U.uPool } : {}) : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, ...(hero ? { uFace: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } } : {}) };
   if (shadow) return material(MOVE + /* glsl */ `void main() { vec3 p = position, n = normal; ${PLACE} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `void main() {}`, { defines, uniforms, shadow: true, side: THREE.DoubleSide, colorWrite: false });
   return material(MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed;
   void main() { vec3 p = position, n = normal; vLN = n; ${PLACE} vL = position; vW = w; vN = n; vM = aMat; vC = aCol.x < 0. ? tint * -aCol.x : aCol; vSeed = seed; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, SKYFN + ROCK + /* glsl */ `
   in vec3 vW, vN, vL, vLN, vC; flat in vec3 vM; flat in float vSeed;
   void main() {
-    vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
+    vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + (HERO == 1 && (mat == 2. || mat == 6.) ? 0. : dot(vC, vec3(.31, .17, .23)))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
     if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
     #ifndef INST
@@ -305,6 +323,6 @@ export function grassMaterial(flowers, T, afar = false) {
 export function everyPaint() {
   const both = THREE.DoubleSide, pool = (o) => solidMaterial({ inst: true, pool: 1, ...o }), critter = { critter: 1, soft: 1 };
   return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[false, 84, false], [true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a))], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
-    solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
+    solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ hero: 1 }), solidMaterial({ hero: 1, shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
     pool(critter), pool({ ...critter, shadow: true }), pool({ ...critter, graze: 1 }), pool({ ...critter, graze: 1, shadow: true }), pool({ soft: 1, side: both }), pool({ soft: 1, shadow: true }), pool({ critter: 1, side: both }), pool({ boat: 1, side: both }), ...[{ stride: 0.55 }, { stride: 0.5, graze: 1 }].flatMap((o) => [pool({ ...critter, ...o }), pool({ ...critter, ...o, shadow: true })])]];
 }
