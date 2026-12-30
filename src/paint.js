@@ -257,7 +257,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
     else if (mat == 10.) { c = washes(c, ndl * .5 + .2, sh, 0.); vec3 h = normalize(V + normalize(vec3(-.4, .8, 0.) + uSun * .3)); c = mix(c, vec3(1.), smoothstep(.90, .93, dot(n, h))); }
     else { float m = mat == 6. ? 1.3 : mat == 9. ? 1.8 : 2.4; dab = dabsOn(mat == 9. ? L * vec3(1., .3, 1.) : L, ln, m); c *= 1. + (dab.r - .5) * (mat == 9. ? .35 : .17); wob = (dab.g - .5) * .2; c = washes(c, ndl, sh, wob); if (mat == 11.) c = mix(c, vec3(1.), .5 * smoothstep(.94, .97, dot(reflect(-V, n), uSun)) * sh); }
     c += vC * vec3(.10, .07, .03) * smoothstep(.2, -.8, n.y); // light off the ground
-    if (mat != 1. && mat != 8.) c = lamplit(c, vW, n, dab.r - .5); put(c, n, id, ink, 1.);
+    if (mat != 1. && mat != 8.) { c -= max(min(c.r, min(c.g, c.b)) - .80, 0.) * (.40 + .5 * (1. - dab.r)); /* white walls keep their brush marks in full sun */ c = lamplit(c, vW, n, dab.r - .5); } put(c, n, id, ink, 1.);
   }`, { defines, uniforms, side: side ?? THREE.FrontSide });
 }
 

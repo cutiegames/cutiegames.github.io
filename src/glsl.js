@@ -47,7 +47,7 @@ void put(vec3 c, vec3 n, float id, float ink, float kind) {
   oCol = vec4(c, ink); oInfo = vec4(e * .5 + .5, id, kind);
 }
 // Evening light of the villages: lanterns, windows and garlands, baked as pools on the plan of the island.
-vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { if (uGlow < .3) return c; vec2 q = (p.xz + n.xz * 1.6) / ${SIZE}. + .5; float g = textureLod(uLane, q, 0.).g;
+vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { if (uGlow < .3) return c; c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.62, .82, 1.12), uNight * .46); /* moonlight takes the colour out, lamps put it back */ vec2 q = (p.xz + n.xz * 1.6) / ${SIZE}. + .5; float g = textureLod(uLane, q, 0.).g;
   float up = p.y - textureLod(uField, q, 0.).r - 1.6; g *= exp(-up * up / (up > 0. ? 14. : 30.)) * (.72 + .28 * n.y) * smoothstep(.3, 1., uGlow);
   // the headlights of the van
   vec2 r = p.xz - uBeam.xy; float f = dot(r, uBeam.zw), s = abs(dot(r, vec2(uBeam.w, -uBeam.z))), h = p.y - uVanY - .8, w = .9 + max(f, 0.) * .30, b = exp(-pow(s / w, 2.) * 1.3) * smoothstep(1.7, 3.6, f) * exp(-max(f, 0.) / 27.) * exp(-h * h / (6. + max(f, 0.) * .5)) * mix(max(dot(n.xz, -uBeam.zw), 0.) * .9 + .1, 1., n.y * n.y) * 1.25 * mix(.35, 1., uNight) * smoothstep(.6, 1., uGlow);
