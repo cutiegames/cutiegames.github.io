@@ -275,8 +275,9 @@ export function cardMaterial(shadow) {
   void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW); if (t.a < mix(.5, .28, smoothstep(20., 160., dist))) discard;
     vec3 n = normalize(vN), V = (uCam - vW) / dist; float sh = sunShadow(vW, n) * cloudShade(vW), light = dot(n, uSun) * .85 + (t.r - .5) * .85 + (vK.y - .5) * .22 + (texture(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34.).b - .5) * 1.6; bool petal = t.g > .5; vec3 c = vK.x == 2. ? vec3(.46, .60, .30) : vC;
     if (petal) { c = vC * mix(.80, 1.16, t.r) * mix(vec3(1., .86, .94), vec3(1.02, 1.1, 1.04), vK.y); } 
+    float near = petal ? 0. : smoothstep(38., 7., dist); if (near > 0.) c *= mix(vec3(1.), mix(vec3(.72, .82, .92), vec3(1.24, 1.17, .98), smoothstep(.22, .92, t.r + (vK.y - .5) * .3)) * (1. + .30 * t.b), near); // close by every leaf has a green of its own
     float lit = smoothstep(-.10, .02, light) * mix(.25, 1., sh), hi = smoothstep(.42, .52, light) * sh, deep = smoothstep(-.42, -.52, light);
-    vec3 cool = petal ? c * uShade * 1.04 : c * uShade * vec3(.80, .98, .86), warm = petal ? c * uSunCol : c * uSunCol * vec3(1.10, 1.05, .92); c = mix(cool, warm, lit); c = mix(c, petal ? c * 1.08 + .05 : c * vec3(1.22, 1.16, .98) + vec3(.045, .04, 0.), hi); c *= 1. - .20 * deep;
+    vec3 cool = petal ? c * uShade * 1.04 : c * uShade * vec3(.80, .98, .86), warm = petal ? c * uSunCol : c * uSunCol * vec3(1.10, 1.05, .92); c = mix(cool, warm, lit); c = mix(c, petal ? c * 1.08 + .05 : c * vec3(1.22, 1.16, .98) + vec3(.045, .04, 0.), hi); c *= 1. - .20 * deep; if (petal) c -= max(min(c.r, min(c.g, c.b)) - .74, 0.) * vec3(.72, .70, .52) * (1.45 - t.r); // white blossoms keep their petals in full sun
     float through = pow(sat(dot(-V, uSun)), 4.) * sh; c += (petal ? c * .25 : vec3(.30, .30, .02)) * through * .8;
     put(lamplit(c, vW, n, 0.), n, .55 + .4 * vK.z, .42, 1.); }`, { uniforms: { uLeaf: U.uLeaf }, side: THREE.DoubleSide });
 }

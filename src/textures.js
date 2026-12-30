@@ -47,14 +47,14 @@ export function bakeTextures(renderer) {
   U.uLeaf.value = leaves();
 }
 
-// Four sprays of foliage, drawn by hand (almost): broad leaves, thin leaves, blossoms, needles. r: tone, g: petal, a: cover
+// Four sprays of foliage, drawn by hand (almost): broad leaves, thin leaves, blossoms, needles. r: tone, g: petal, b: midrib, a: cover
 function leaves() {
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d'), R = rng(5);
   const put = (cx, cy, kind) => { g.save(); g.beginPath(); g.rect(cx, cy, S, S); g.clip(); g.translate(cx + S / 2, cy + S / 2);
     const n = [95, 150, 120, 210][kind];
     for (let i = 0; i < n; i++) { const t = i / n, a = R() * TAU, r = Math.sqrt(1 - t * 0.93) * S * 0.39 * (0.35 + 0.65 * R()), tone = Math.round(60 + 170 * (0.25 * t + 0.75 * R())); g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(a + (R() - 0.5) * 2.2);
       if (kind === 2 && t > 0.42 && R() < 0.8) { const q = S * (0.027 + R() * 0.016); g.fillStyle = `rgb(${tone},255,0)`; for (let k = 0; k < 5; k++) { g.rotate(TAU / 5); g.beginPath(); g.ellipse(q * 0.8, 0, q * 0.85, q * 0.6, 0, 0, TAU); g.fill(); } g.fillStyle = 'rgb(255,120,0)'; g.beginPath(); g.arc(0, 0, q * 0.4, 0, TAU); g.fill(); }
-      else { const [l, w] = [[0.075, 0.036], [0.085, 0.015], [0.065, 0.026], [0.1, 0.008]][kind], q = S * (0.8 + R() * 0.5); g.fillStyle = `rgb(${tone},0,0)`; g.beginPath(); g.moveTo(-l * q, 0); g.quadraticCurveTo(-l * q * 0.2, -w * q * 1.5, l * q, 0); g.quadraticCurveTo(-l * q * 0.2, w * q * 1.5, -l * q, 0); g.fill(); }
+      else { const [l, w] = [[0.075, 0.036], [0.085, 0.015], [0.065, 0.026], [0.1, 0.008]][kind], q = S * (0.8 + R() * 0.5); g.fillStyle = `rgb(${tone},0,0)`; g.beginPath(); g.moveTo(-l * q, 0); g.quadraticCurveTo(-l * q * 0.2, -w * q * 1.5, l * q, 0); g.quadraticCurveTo(-l * q * 0.2, w * q * 1.5, -l * q, 0); g.fill(); if (kind === 0 || kind === 2) { g.strokeStyle = `rgb(${tone},0,220)`; g.lineWidth = w * q * 0.13; g.beginPath(); g.moveTo(-l * q, 0); g.lineTo(l * q * 0.75, 0); g.stroke(); } }
       g.restore(); } g.restore(); };
   put(0, 0, 0); put(S, 0, 1); put(0, S, 2); put(S, S, 3);
   // colour bleeds under the transparent parts so edges stay clean
