@@ -179,11 +179,14 @@ export function skyMaterial() {
 const MOVE = /* glsl */ `
 in vec3 aCol, aMat, aPivot;
 #ifdef POOL
-in float iI; uniform sampler2D uPool; vec4 iA; vec2 iB; vec3 iC; void fetch() { int q = int(iI + .5) * 3; ivec2 a = ivec2(q % 1536, q / 1536); iA = texelFetch(uPool, a, 0); vec4 b = texelFetch(uPool, a + ivec2(1, 0), 0); iB = b.xy; iC = vec3(b.zw, texelFetch(uPool, a + ivec2(2, 0), 0).x); }
+in float iI; uniform sampler2D uPool; vec4 iA; vec2 iB; vec3 iC, iE; void fetch() { int q = int(iI + .5) * 3; ivec2 a = ivec2(q % 1536, q / 1536); iA = texelFetch(uPool, a, 0); vec4 b = texelFetch(uPool, a + ivec2(1, 0), 0); iB = b.xy; vec4 e = texelFetch(uPool, a + ivec2(2, 0), 0); iC = vec3(b.zw, e.x); iE = e.yzw; } // iE: head turn, attention (fraction) and raised paw (whole part), stride so far
 #elif defined(INST)
 in vec4 iA; in vec2 iB; in vec3 iC;
 #else
 uniform vec4 uPose; uniform vec3 uTint; // x seed, y walk phase, z walk amount, w wind
+#endif
+#ifndef POOL
+const vec3 iE = vec3(0.);
 #endif
 vec3 spinX(vec3 p, float a) { return vec3(p.x, rot(p.yz, -a)); } vec3 spinY(vec3 p, float a) { vec2 q = rot(p.xz, a); return vec3(q.x, p.y, q.y); } vec3 spinZ(vec3 p, float a) { return vec3(rot(p.xy, -a), p.z); }
 #if HERO // the five friends up close: src/friends.js gives the numbers. x of a part's pivot tells left from right
@@ -206,13 +209,18 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   hero(p, n, seed, wind); return;
 #endif
   float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; return; }
-  if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3); q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
+  if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3), at = smoothstep(.0, .6, fract(abs(iE.y))); b = mix(b, iE.x, at); a *= 1. - .6 * at; c = mix(c, .14 * sin(seed * 60. + floor(uTime * .4 + seed * 9.) * 2.4), at); if (iE.y < 0.) a += floor(-iE.y) / 20. * 1.5; q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
   else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
   else if (part < 3.5) q = spinZ(q, .10 * sin(t * 3.1 + p.x * 3.) + wind * .16 * sin(uTime * 14. + p.x * 5.));
-  else if (part < 4.5) q = spinX(q, sin(walk) * amount); else if (part < 5.5) q = spinX(q, -sin(walk) * amount);
-  else if (part < 6.5) q = spinZ(q, (.15 + .75 * sin(t * 7.)) * sign(q.x));
+  else if (part < 5.5) { float ph = walk + (part < 4.5 ? 0. : 3.1416);
+#if GRAZE && STRIDE_ON
+    float dz = floor(iB.y / 10.), fore = step(0., aPivot.z); if (dz == 3.) ph = walk + (fore > .5 ? 0. : 2.5) + (aPivot.x > 0. ? .5 : 0.); /* a gallop */ if (dz == 4.) { if (fore > .5) { q.y *= 1.22; q = spinX(q, .56); } else q.y *= .30; } if (dz == 5.) q.y *= .16;
+#endif
+    float knee = max(0., sin(ph + 1.25)) * amount * 1.3 * smoothstep(-.35, -1., q.y / max(aPivot.y, .1)); q = spinX(q, sin(ph) * amount); q.z -= knee * aPivot.y * .30; q.y += knee * aPivot.y * .16; }
+  else if (part < 6.5) { float beat_ = iE.y > 0. ? mix(.20 + .03 * sin(t * 1.7), .12 + .80 * sin(t * iE.y), iE.x) : .15 + .75 * sin(t * 7.); q = spinZ(q, beat_ * sign(q.x)); }
   else if (part < 7.5) { float l = length(q); q += vec3(sin(uTime * 7. + l * 6.) * .12, sin(uTime * 9. + l * 7. + 1.) * .16, 0.) * l * (.35 + wind); }
   else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7);
+  else if (part > 11.5 && part < 13.5) { float sd = part < 12.5 ? 1. : -1., up = floor(abs(iE.y)) / 20. * (sd > 0. && iE.y > 0. ? 1. : 0.); q = spinX(q, -sd * sin(walk) * amount * .75 * (1. - up) + .06 * sin(t * 1.1)); float a = sd * up * (2.45 + .36 * sin(uTime * 9.5 + seed * 20.)); q = spinZ(q, a); n = spinZ(n, a); }
 #if BOAT
   else if (part < 10.5) q = spinY(q, iC.x * (.95 + .04 * sin(uTime * 2.3 + seed * 30.))) * vec3(iC.x > 0. ? 1. : -1., 1., 1.);
 #endif
@@ -224,11 +232,18 @@ const PLACE = /* glsl */ `
   #ifdef POOL
   fetch();
   #endif
-  vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; vec3 tint = iC; float gait = uTime * (doing > 2.5 ? 13. : 7.) + seed * 9.;
+  vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; vec3 tint = iC; float gait = iE.z != 0. && STRIDE_ON == 1 ? iE.z : uTime * (doing == 3. ? 13. : 7.) + seed * 9.;
   #if GRAZE
-    float down = STRIDE_ON == 1 ? step(1.5, doing) * step(doing, 2.5) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
+    float down = STRIDE_ON == 1 ? (iE.z != 0. ? floor(abs(iE.y)) / 20. : step(1.5, doing) * step(doing, 2.5)) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
   #endif
-  animate(p, n, seed, gait, doing > .5 && doing < 2.5 ? 0. : STRIDE * (doing > 2.5 ? 1.35 : 1.), 0.); vec3 loc = p;
+  animate(p, n, seed, gait, doing == 0. ? STRIDE : doing == 3. ? STRIDE * 1.45 : 0., 0.); vec3 loc = p;
+  #if GRAZE && STRIDE_ON
+    if (doing == 4.) { float pv = -.16; p.z -= pv; p = spinX(p, -.56); n = spinX(n, -.56); p.z += pv; if (aMat.z == 1.) { vec3 g = p - vec3(0., aPivot.y + .1, aPivot.z * .85); g = spinX(g, .5); n = spinX(n, .5); p = g + vec3(0., aPivot.y + .1, aPivot.z * .85); } }
+    if (doing == 3.) p = spinX(p, .09 * sin(gait + .8));
+    { vec4 fs = fieldAt(o.xz); vec2 f = rot(vec2(0., 1.), iB.x), r = rot(vec2(1., 0.), iB.x); float pt = -atan(clamp(dot(fs.gb, f), -.7, .7)), rl = atan(clamp(dot(fs.gb, r), -.6, .6)) * .7; p = spinZ(spinX(p, pt), rl); n = spinZ(spinX(n, pt), rl); }
+  #elif !STRIDE_ON && !BOAT
+    if (iE.z != 0.) { p = spinZ(p, iE.z); n = spinZ(n, iE.z); } if (iE.y < -50.) { p = spinX(p, iE.x); n = spinX(n, iE.x); }
+  #endif
   float yaw = iB.x;
   #if BOAT
     vec3 sw = swell(o.xz, uTime).xyz * smoothstep(-1., -6., fieldAt(o.xz).r); vec2 fw = rot(vec2(0., 1.), yaw), rt = rot(vec2(1., 0.), yaw); float wake = step(10.5, aMat.z), lean = iC.y + dot(sw.yz, rt) * .8, trim = -dot(sw.yz, fw) * .9;
@@ -236,7 +251,7 @@ const PLACE = /* glsl */ `
   #endif
   vec2 xz = rot(p.xz, yaw);
   #if STRIDE_ON
-    if (doing < .5 || doing > 2.5) o.y += abs(sin(gait)) * (doing > 2.5 ? .14 : .05);
+    if (doing < .5 || doing == 3.) o.y += abs(sin(gait)) * (doing == 3. ? .13 : .035);
   #endif
   #if SOFT
     vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ o.xz += across * (s0 < 0. ? -push : push); o.y = max(o.y, groundAt(o.xz)) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));

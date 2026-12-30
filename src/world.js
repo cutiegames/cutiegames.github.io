@@ -237,6 +237,7 @@ export function buildWorld() {
     }
     for (const h of v.houses) stamp(h.x, h.z, 8, (o, d) => { pave[o] = Math.max(pave[o], smooth(8, 4.5, d) * 0.8); ao[o] = Math.max(ao[o], smooth(7.5, 3, d) * 0.45); });
   }
+  const squareDist = (x, z) => Math.min(...VILLAGES.map((v) => Math.hypot((v.plaza || v).x - x, (v.plaza || v).z - z)));
   const villageAt = (x, z) => VILLAGES.find((v) => Math.hypot(v.x - x, v.z - z) < v.radius);
 
   // ---- plants ----
@@ -320,5 +321,5 @@ export function buildWorld() {
   // pools of evening light: everything that burns in the villages, on the same plan as the lanes
   const lights = lamps.map((l) => [l[0] + Math.sin(l[3]) * 0.6, l[2] + Math.cos(l[3]) * 0.6, 0.85, 7]);
   const kindle = () => { const g = new Float32Array(N * N); for (const [x, z, a, r] of lights) { const ci = (x / SIZE + 0.5) * N - 0.5, cj = (z / SIZE + 0.5) * N - 0.5, w = (r * 1.7) / CELL; for (let j = Math.max(0, Math.ceil(cj - w)); j <= Math.min(N - 1, cj + w); j++) for (let i = Math.max(0, Math.ceil(ci - w)); i <= Math.min(N - 1, ci + w); i++) { const d = Math.hypot(i - ci, j - cj) * CELL / r; g[j * N + i] += a * Math.exp(-d * d * 1.6); } } for (let o = 0; o < g.length; o++) if (g[o]) lane[o * 2 + 1] = 255 * (1 - Math.exp(-g[o])); };
-  return { lights, kindle, heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, vil };
+  return { lights, kindle, heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, squareDist, vil };
 }
