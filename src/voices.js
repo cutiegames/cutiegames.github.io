@@ -7,7 +7,7 @@ export class Voices {
   constructor(sound) { this.s = sound; this.free = 0; this.last = {}; }
   /** kind, how far away in metres, -1 left to 1 right, loudness */
   say(kind, far, pan, k = 1) {
-    const c = this.s.c; if (!c || c.state !== 'running') return; const t = c.currentTime, reach = { cow: 95, donkey: 110, gull: 110, dog: 90, owl: 150, frog: 130 }[kind] || 62, near = clamp(1.04 - far / reach, 0, 1); if (near < 0.03) return;
+    const c = this.s.c; if (!c || c.state !== 'running') return; const t = c.currentTime, reach = { cow: 95, donkey: 110, gull: 110, dog: 90, horn: 120, owl: 150, frog: 130 }[kind] || 62, near = clamp(1.04 - far / reach, 0, 1); if (near < 0.03) return;
     const gap = { bell: 0.07, hello: 0.35, flap: 0.25 }[kind] || 0.16; if (t < this.free || t - (this.last[kind] || 0) < gap) return; this.free = t + 0.03; this.last[kind] = t;
     const end = c.createGain(), dull = c.createBiquadFilter(), side = c.createStereoPanner?.(); end.gain.value = near * near * k * 0.9; dull.type = 'lowpass'; dull.frequency.value = 900 + 7600 * near * near; end.connect(dull); if (side) { side.pan.value = clamp(pan, -1, 1) * 0.8; dull.connect(side).connect(this.s.out); } else dull.connect(this.s.out);
     this[kind]?.(t + 0.01, end); setTimeout(() => { end.disconnect(); dull.disconnect(); side?.disconnect(); }, 5000);
@@ -36,6 +36,7 @@ export class Voices {
   sparrow(t, end) { let a = t; for (let i = 0, n = 2 + (R() * 5 | 0); i < n; i++) { const f = pick(3000, 4300); this.s.tone(f, a, 0.07, 0.030, 'sine', end, f * pick(0.72, 1.3)); a += pick(0.07, 0.17); } }
   owl(t, end) { const f = pick(330, 390); for (const [a, l, v] of [[0, 0.42, 0.10], [0.95, 0.16, 0.06], [1.18, 0.16, 0.06], [1.42, 0.62, 0.11]]) this.s.tone(f, t + a, l, v, 'sine', end, f * 0.93); }
   frog(t, end) { const f = pick(120, 210), n = 1 + (R() * 3 | 0); let a = t; for (let i = 0; i < n; i++) { this.throat(a, 0.20, [[0, f], [0.6, f * 1.25], [1, f * 1.1]], [[760, 6, 1.5, 1050], [1900, 7, 0.6]], 0.13, end, { shake: [pick(34, 44), 0.05], open: 0.15 }); a += 0.28; } }
+  horn(t, end) { const f = pick(330, 470); for (const [a, l] of R() < 0.5 ? [[0, 0.12], [0.18, 0.3]] : [[0, 0.32]]) for (const k of [1, 1.26]) this.s.tone(f * k, t + a, l, 0.05, 'square', end); }
   flap(t, end) { const c = this.s.c; for (let i = 0; i < 9; i++) { const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), a = t + i * 0.062 + R() * 0.02; n.buffer = this.s.noise; b.type = 'bandpass'; b.frequency.value = 700 + R() * 600; b.Q.value = 0.8; g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.6 * (1 - i * 0.09), a + 0.012); g.gain.exponentialRampToValueAtTime(0.0002, a + 0.05); n.connect(b).connect(g).connect(end); n.start(a, R() * 2, 0.07); } }
   bell(t, end) { const f = pick(0.86, 1.2); for (const [h, v, l] of [[640, 0.055, 0.5], [1010, 0.035, 0.34], [1720, 0.022, 0.2]]) this.s.tone(h * f, t, l, v, 'triangle', end); }
   /** The villagers have a language of their own. */
