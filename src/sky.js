@@ -17,7 +17,7 @@ float wor(vec3 p, float n) { p *= n; vec3 i = floor(p), f = p - i; float d = 1.;
 void main() { vec3 p = vec3(vUv, uZ); float a = wor(p, 4.), b = wor(p, 8.), c = wor(p, 16.), d = wor(p, 27.); o = vec4(a * .60 + b * .28 + c * .12, b * .58 + c * .29 + d * .13, 0., 1.); }`;
 const FIELD = /* glsl */ `
 precision highp sampler3D; uniform sampler3D uVol; uniform float uT;
-float cover(vec2 q) { float a = textureLod(uNoise, q / 4700. + .13, 2.).g, b = textureLod(uNoise, q / 2300. + .4, 2.).r; return smoothstep(.47, .80, a * .45 + b * .55); }
+float cover(vec2 q) { float a = textureLod(uNoise, q / 4700. + .13, 2.).g, b = textureLod(uNoise, q / 2300. + .4, 2.).r; return smoothstep(.49, .82, a * .45 + b * .55); }
 float vapour(vec3 p, bool fine) {
   float h = (p.y - ${BASE}.) / ${TOP - BASE}.; if (h < 0. || h > 1.) return 0.;
   p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; float c = cover(p.xz); if (c < .02) return 0.;
@@ -48,7 +48,7 @@ export class Clouds {
   }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
   update(time, cam, all) {
-    const r = this.r, N = this.nx * this.ny; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
+    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14) all = true; /* carried somewhere else: paint it anew */ if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
     for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : 1; q--;) { if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.o[2].set(cam.x, cam.y, cam.z, time); }
       const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = this.w / this.nx, h = this.h / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); this.k++; }
       if (this.k === N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }

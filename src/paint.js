@@ -133,7 +133,7 @@ export function waterMaterial(lake) {
     float collar = smoothstep(4.6, .3, away > 1088. ? 99. : d * 1.25 + (nz.r - .5) * 5. + .9 * sin(uTime * .9 + nz.g * 22.)) * steep; foam = max(foam, collar * smoothstep(.28, .5, holes + .3));
     float crest = smoothstep(.40, .62, sw.x + (broad.r - .5) * .9 + (r2.g - .5) * .5) * smoothstep(.44, .56, holes * .45 + r1.g * .7) * smoothstep(3., 8., d) * midW, far = smoothstep(.66, .70, r2.g * .6 + r3.g * .35 + (broad.r - .5) * .35) * smoothstep(4., 9., d) * smoothstep(1500., 200., dist); foam = max(foam, max(crest * .8, far * .45 * smoothstep(30., 140., dist)));`}
     vec3 fc = mix(vec3(.80, .86, .95), vec3(.99, .98, .955), smoothstep(.2, .7, foam)) * mix(uShade * 1.12, uSunCol, sh); c = mix(c, fc, sat(foam));
-    c = mix(c, uAir, smoothstep(700., 4200., dist) * .7);
+    c = mix(c, uAir, smoothstep(700., 4200., dist) * .7); c = mix(c, uAir, smoothstep(2400., 4400., dist) * smoothstep(20., 90., uCam.y));
     put(c, wn, .5, 0., .5);
   }`, { uniforms: lake ? {} : { uGrid: { value: new THREE.Vector3() } }, side: THREE.DoubleSide });
 }
@@ -218,7 +218,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
   void main() {
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
-    if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float q = texture(uCell, vW.xz / 7.).r + (texture(uDab, vW.xz / 3.).r - .5) * .4; if (q > (.34 - .26 * t) * mix(.55, 1.3, smoothstep(.3, .9, e)) || e > .98 - .1 * h12(floor(vW.xz * 5.)) ) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
+    if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float q = texture(uCell, vW.xz / 7.).r + (texture(uDab, vW.xz / 3.).r - .5) * .4; if (q > (.26 - .21 * t) * mix(.55, 1.3, smoothstep(.3, .9, e)) || e > .98 - .1 * h12(floor(vW.xz * 5.)) ) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
     if (mat == 2.) { // fur: short strokes laid down the body
       dab = dabsOn(L * vec3(1., .42, 1.), ln, .9); vec4 f2 = dabsOn(L * vec3(1., .3, 1.), ln, .23); wob = (dab.r - .5) * .55 + (f2.g - .5) * .5 * smoothstep(16., 5., dist); c *= 1. + (dab.g - .5) * .30 + (f2.r - .5) * .32 * smoothstep(16., 5., dist);
       float rim = pow(1. - max(dot(n, V), 0.), 2.5); c = washes(c, ndl, sh, wob * .6); c += rim * .22 * uSunCol * mix(.4, 1., sh); }

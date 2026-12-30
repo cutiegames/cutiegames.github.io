@@ -35,7 +35,7 @@ vec3 swell(vec2 p, float t) { vec3 r = vec3(0.); p += (textureLod(uNoise, p / 19
   const vec4 W[4] = vec4[4](vec4(.150, .085, .36, .95), vec4(.255, .190, .20, 1.45), vec4(.31, -.27, .12, 1.8), vec4(.62, .50, .075, 2.55));
   for (int i = 0; i < 4; i++) { float a = dot(p, W[i].xy) - t * W[i].w, s = sin(a); r.x += W[i].z * (s - .28 * cos(2. * a)); r.yz += W[i].z * W[i].xy * (cos(a) + .56 * sin(2. * a)); } return r; }
 float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
-float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.1, .8, cloudT(p))); }
+float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.03, .5, cloudT(p))); }
 `;
 
 export const FRAG = /* glsl */ `

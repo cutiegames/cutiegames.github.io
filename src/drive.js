@@ -21,12 +21,12 @@ export class Drive {
   }
   update(dt, input) {
     const w = this.w; let { steer, gas, brake, hand } = input; if (this.auto) ({ steer, gas, brake } = this.pilot(dt)), (hand = 0);
-    const rd = w.roadDistAt(this.x, this.z), h0 = w.heightAt(this.x, this.z), lake = Math.hypot(this.x - w.lake.x, this.z - w.lake.z) < 62, sea = lake ? w.lake.level : 0, depth = sea - h0; this.wet = depth; this.surface = depth > 0.05 ? 'water' : rd < ROAD_HALF + 0.4 ? 'road' : h0 < 2.8 ? 'sand' : 'grass';
-    const grip = { road: 1, sand: 0.72, grass: 0.82, water: 0.6 }[this.surface], top = { road: 27, sand: 18, grass: 19, water: 7 }[this.surface];
+    const rd = w.roadDistAt(this.x, this.z), h0 = w.heightAt(this.x, this.z), lake = Math.hypot(this.x - w.lake.x, this.z - w.lake.z) < 62, sea = lake ? w.lake.level : 0, depth = sea - h0; this.wet = depth; this.surface = depth > 0.05 ? 'water' : rd < ROAD_HALF + 0.4 || w.laneDistAt(this.x, this.z) < 2.7 ? 'road' : h0 < 2.8 ? 'sand' : 'grass';
+    const grip = { road: 1, sand: 0.72, grass: 0.82, water: 0.6 }[this.surface], top = { road: 27, sand: 18, grass: 19, water: 7 }[this.surface] - (rd > 7 && this.surface === 'road' ? 13 : 0);
     this.steer = damp(this.steer, steer, 7, dt); const sp = Math.abs(this.v);
     if (!this.air) {
       if (gas > 0) this.v += gas * (this.v < 0 ? 16 : 8.8 * grip * Math.max(0, 1 - this.v / top)) * dt; if (brake > 0) this.v += this.v > 0.4 ? -brake * 19 * dt : -brake * 6 * Math.max(0, 1 + this.v / 7) * dt;
-      const e = 1.6, gr = (w.heightAt(this.x + Math.sin(this.yaw) * e, this.z + Math.cos(this.yaw) * e) - w.heightAt(this.x - Math.sin(this.yaw) * e, this.z - Math.cos(this.yaw) * e)) / (2 * e); this.v -= clamp(gr, -0.8, 1.4) * (gr > 0.55 ? 13 : 4.2) * dt; const drag = (gas || brake ? 0.08 : 0.42) + (this.surface === 'water' ? 0.75 : 0) + (sp > top ? 0.9 : 0) + (hand ? 1.7 : 0); this.v *= Math.exp(-drag * dt); if (!gas && !brake && sp < 0.35 && Math.abs(gr) < 0.12) this.v *= Math.exp(-6 * dt);
+      const e = 1.6, gr = (w.heightAt(this.x + Math.sin(this.yaw) * e, this.z + Math.cos(this.yaw) * e) - w.heightAt(this.x - Math.sin(this.yaw) * e, this.z - Math.cos(this.yaw) * e)) / (2 * e); this.v -= clamp(gr, -0.8, 1.4) * (gr > 0.55 && this.surface !== 'road' ? 13 : 4.2) * dt; const drag = (gas || brake ? 0.08 : 0.42) + (this.surface === 'water' ? 0.75 : 0) + (sp > top ? 0.9 : 0) + (hand ? 1.7 : 0); this.v *= Math.exp(-drag * dt); if (!gas && !brake && sp < 0.35 && Math.abs(gr) < 0.12) this.v *= Math.exp(-6 * dt);
       const rate = this.steer * (sp < 0.2 ? 0 : 1) * Math.sign(this.v) * lerp(1.75, 0.72, smooth(4, 26, sp)) * smooth(0, 4.5, sp) * (hand ? 1.45 : 1); this.yaw += rate * dt; this.side = damp(this.side, -rate * sp * (hand ? 0.42 : 0.05 / grip), hand ? 3 : 7, dt);
     }
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let nx = this.x + (s * this.v + c * this.side) * dt, nz = this.z + (c * this.v - s * this.side) * dt;
