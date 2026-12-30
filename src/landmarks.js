@@ -1,0 +1,44 @@
+// Two sights to drive to: the ruins of an old temple on a hill above the sea, and a lighthouse on the cape.
+import { THREE, Mesher } from './engine.js';
+import { coast } from './world.js';
+import { rng, TAU, clamp } from './util.js';
+const MARBLE = [0.95, 0.90, 0.80], WARM = [0.90, 0.83, 0.71], WHITE = [0.99, 0.97, 0.93], RED = [0.84, 0.33, 0.27], GLASS = [1, 0.92, 0.66], IRON = [0.24, 0.27, 0.34];
+
+/** One Doric column in slightly swollen drums, with its cushion and slab; `k` is how much of it still stands. */
+function column(m, x, z, h, k, R) {
+  const n = 5, top = Math.max(1, Math.round(n * k)); for (let i = 0; i < top; i++) { const t = i / n, r = 0.56 - 0.13 * t, off = k < 1 && i === top - 1 ? 0.06 : 0; m.cyl(x + off, h * (t + 0.5 / n), z - off, r, r - 0.024, h / n - 0.03, i & 1 ? MARBLE : WARM, 3, 0.8, [0, R() * TAU, k < 1 && i === top - 1 ? 0.05 : 0], 14); }
+  if (k >= 1) { m.cyl(x, h + 0.12, z, 0.43, 0.68, 0.26, MARBLE, 3, 0.8, undefined, 14); m.box(x, h + 0.35, z, 1.5, 0.22, 1.5, MARBLE, 3, 0.9); }
+}
+function temple() {
+  const m = new Mesher(), R = rng(12), NX = 5, NZ = 8, S = 2.55, H = 5.6, W = (NX - 1) * S, D = (NZ - 1) * S; m.split = true;
+  m.box(0, -1.6, 0, W + 4.4, 3.2, D + 4.4, WARM, 5, 0.8); for (let i = 0; i < 3; i++) m.box(0, 0.16 + i * 0.32, 0, W + 3.6 - i * 0.8, 0.33, D + 3.6 - i * 0.8, i & 1 ? WARM : MARBLE, 3, 0.9); const Y = 0.98; m.push(0, Y, 0); const solids = [];
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { if (i > 0 && i < NX - 1 && j > 0 && j < NZ - 1) continue; const x = i * S - W / 2, z = j * S - D / 2, front = j === NZ - 1, side = i === 0; let k = front ? 1 : side && j > 2 ? 1 : R(); if (k < 0.24) k = 0; else if (k < 1) k = 0.2 + k * 0.65; if (k) { column(m, x, z, H, k, R); solids.push([x, z]); } else m.cyl(x, 0.16, z, 0.55, 0.55, 0.32, WARM, 3, 0.8, undefined, 14); }
+  // beams along the front and the standing side, and what is left of the gable
+  const y = H + 0.46; m.box(0, y + 0.42, W ? D / 2 : 0, W + 1.5, 0.84, 1.25, MARBLE, 3, 0.9); m.box(-W / 2, y + 0.42, D / 2 - 2.5 * S, 1.25, 0.84, 5 * S, MARBLE, 3, 0.9); for (let i = 0; i < 9; i++) m.box(-W / 2 + (i + 0.0) * (W / 8), y + 1.12, D / 2 + 0.03, 0.42, 0.56, 1.2, WARM, 3, 0.9); m.box(0, y + 1.12, D / 2, W + 1.3, 0.54, 1.0, MARBLE, 3, 0.7); m.box(0, y + 1.5, D / 2, W + 2.1, 0.22, 1.7, MARBLE, 3, 0.9);
+  m.push(0, y + 1.6, D / 2 - 0.42); const w = W / 2 + 1; m.extrude(0, 0, 0, [[-w, 0], [w * 0.42, 0], [w * 0.30, 0.95], [w * 0.05, 1.2], [0, 1.9], [-w * 0.12, 1.75]], 0.8, WARM, 3, 0.9); m.pop();
+  // fallen drums and blocks
+  for (let i = 0; i < 9; i++) { const a = R() * 1.6 - 0.2, r = 1.2 + R() * 3; m.cyl(Math.cos(a) * r, 0.5, -Math.sin(a) * r * 1.7, 0.5, 0.5, 0.95, i & 1 ? MARBLE : WARM, 3, 0.8, [Math.PI / 2, 0, R() * 3], 12); } for (let i = 0; i < 5; i++) m.box((R() - 0.4) * W * 0.7, 0.3, (R() - 0.5) * D * 0.6, 1.1 + R(), 0.6, 0.7, WARM, 3, 0.8, [R() * 0.2, R() * 3, 0.1]);
+  m.pop(); return { m, solids, hw: W / 2 + 2, hd: D / 2 + 2 };
+}
+function lighthouse() {
+  const m = new Mesher(); m.cyl(0, -1.2, 0, 4.9, 4.6, 3.2, [0.80, 0.73, 0.64], 5, 0.9, undefined, 26); m.cyl(0, 0.5, 0, 4.75, 4.75, 0.2, [0.90, 0.85, 0.76], 5, 0.8, undefined, 26); m.split = true; let y = 0.6; const n = 7, H = 13.4;
+  for (let i = 0; i < n; i++) { const a = 2.25 - i * 0.135, b = a - 0.135; m.cyl(0, y + H / n / 2, 0, a, b, H / n, i & 1 ? RED : WHITE, 3, 0.9, undefined, 26); y += H / n; }
+  m.cyl(0, y + 0.12, 0, 1.5, 2.0, 0.3, WHITE, 3, 0.9, undefined, 24); for (let i = 0; i < 14; i++) { const a = i * TAU / 14; m.cyl(Math.cos(a) * 1.85, y + 0.72, Math.sin(a) * 1.85, 0.035, 0.035, 0.95, WHITE, 0, 0.6, undefined, 5); } m.torus(0, y + 1.2, 0, 1.85, 0.05, WHITE, 0, 0.6, [Math.PI / 2, 0, 0], 26);
+  m.cyl(0, y + 1.25, 0, 0.98, 0.98, 1.9, GLASS, 8, 0.9, undefined, 12); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; m.cyl(Math.cos(a) * 1.0, y + 1.25, Math.sin(a) * 1.0, 0.05, 0.05, 1.95, WHITE, 0, 0.7, undefined, 5); } const lamp = y + 1.3; m.cyl(0, y + 2.3, 0, 1.3, 1.25, 0.2, RED, 3, 0.9, undefined, 20); m.ball(0, y + 2.35, 0, 1.18, 1.0, 1.18, RED, 3, 1, undefined, 18); m.ball(0, y + 3.45, 0, 0.17, 0.17, 0.17, IRON, 7, 0.6); m.cyl(0, y + 3.8, 0, 0.03, 0.015, 0.8, IRON, 0, 0.4, undefined, 5);
+  m.box(0, 1.85, 2.15, 1.25, 2.3, 0.35, [0.25, 0.45, 0.62], 9, 0.9); m.box(0, 3.1, 2.15, 1.6, 0.22, 0.6, WHITE, 3, 0.8); for (const [h, a] of [[5.2, 0.5], [8.4, -0.4], [11, 0.3]]) { const r = 2.3 - (h - 0.6) * 0.0705; m.box(Math.sin(a) * r, h, Math.cos(a) * r, 0.62, 0.95, 0.22, [0.3, 0.45, 0.56], 1, 0.8, [0, a, 0]); }
+  // the keeper's cottage
+  m.push(-6.1, 0, -0.6, 0.25); m.box(0, 0.4, 0, 5.2, 4.6, 4.2, WHITE, 3, 1); m.extrude(0, 2.7, -2.4, [[-2.9, 0], [2.9, 0], [0, 1.45]], 4.8, [0.89, 0.45, 0.26], 4, 1); m.box(0.9, 1.2, 2.13, 1.05, 2.1, 0.14, [0.25, 0.45, 0.62], 9, 0.9); m.box(-1.3, 1.5, 2.13, 1.1, 1.05, 0.12, [0.3, 0.45, 0.56], 1, 0.9); m.box(-1.3, 0.9, 2.25, 1.4, 0.12, 0.3, WHITE, 3, 0.7); m.box(1.5, 4.0, -0.6, 0.6, 1.5, 0.6, WHITE, 3, 0.9); m.pop();
+  return { m, lamp };
+}
+export function placeLandmarks(world, put) {
+  const H = (x, z) => world.heightAt(x, z), sights = (world.sights = []), rough = (x, z, r) => { let lo = 1e9, hi = -1e9; for (let i = 0; i < 12; i++) for (const q of [0.5, 1]) { const y = H(x + Math.cos(i * TAU / 12) * r * q, z + Math.sin(i * TAU / 12) * r * q); lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
+  const free = (x, z, r) => !world.villages.some((v) => Math.hypot(v.x - x, v.z - z) < 170) && !world.solidsNear(x, z).some((s) => s.hw > 1 && Math.hypot(s.x - x, s.z - z) < r + 4), away = (x, z, r) => { for (let a = 0; a < 16; a++) if (world.roadDistAt(x + Math.cos(a * TAU / 16) * r, z + Math.sin(a * TAU / 16) * r) < 6) return false; return true; };
+  const clear = (x, z, r) => { for (const l of [world.plants, world.rocks]) for (let i = l.length - 1; i >= 0; i--) { const p = l[i], px = l === world.plants ? p[1] : p[0], pz = l === world.plants ? p[3] : p[2]; if (Math.hypot(px - x, pz - z) < r) l.splice(i, 1); } for (const k in world.crops) if (Array.isArray(world.crops[k])) world.crops[k] = world.crops[k].filter((p) => Math.hypot(p[0] - x, p[2] - z) > r); };
+  const search = (score) => { let best = null, top = -1e9; for (let x = -1000; x <= 1000; x += 8) for (let z = -480; z <= 480; z += 8) { const y = H(x, z); if (y < 5) continue; const s = score(x, z, y); if (s > top) { top = s; best = { x, z, y }; } } return best; };
+  const sight = (id, name, sub, x, z) => { const n = world.nearestRoad(x, z); if (n && !n.road.lane) sights.push({ id, name, sub, x: n.road.x[n.i], z: n.road.z[n.i], road: n.road, i: n.i, at: [x, z] }); return n; };
+  // the temple wants a view: high, level, near the sea and in sight of a road
+  const T = search((x, z, y) => { const c = coast(x, z), rd = world.roadDistAt(x, z); if (c < 24 || c > 130 || rd > 11.9 && false || y < 14 || !free(x, z, 14)) return -1e9; const [lo, hi] = rough(x, z, 13); if (hi - lo > 5 || !away(x, z, 15)) return -1e9; const n = world.nearestRoad(x, z), d = Math.hypot(n.road.x[n.i] - x, n.road.z[n.i] - z); if (d > 75 || n.road.lane) return -1e9; return y * 0.5 - (hi - lo) * 5 - Math.abs(d - 38) * 0.35 - c * 0.05; });
+  if (T) { const n = world.nearestRoad(T.x, T.z), rot = Math.atan2(n.road.x[n.i] - T.x, n.road.z[n.i] - T.z) + 0.45, t = temple(), [, hi] = rough(T.x, T.z, 11), y = hi + 0.1, c = Math.cos(rot), s = Math.sin(rot); clear(T.x, T.z, 17); const g = t.m.build(); put(g, T.x, y, T.z, rot); world.addSolid({ x: T.x, z: T.z, hw: t.hw, hd: t.hd, rot }); sight('temple', 'The old temple', 'columns above the sea', T.x, T.z); world.temple = { ...T, y, rot, hw: t.hw, hd: t.hd }; }
+  const L = search((x, z, y) => { const c = coast(x, z); if (c < 11 || c > 30 || !free(x, z, 9) || !away(x, z, 12) || (T && Math.hypot(T.x - x, T.z - z) < 500)) return -1e9; const [lo, hi] = rough(x, z, 6); if (hi - lo > 4) return -1e9; const n = world.nearestRoad(x, z), d = Math.hypot(n.road.x[n.i] - x, n.road.z[n.i] - z); if (d > 90 || n.road.lane) return -1e9; let open = 0; for (let a = 0; a < 16; a++) if (coast(x + Math.cos(a * TAU / 16) * 70, z + Math.sin(a * TAU / 16) * 70) < 0) open++; return open * 5 + Math.min(y, 30) * 0.4 - (hi - lo) * 3 - Math.abs(d - 32) * 0.2; });
+  if (L) { const n = world.nearestRoad(L.x, L.z), rot = Math.atan2(n.road.x[n.i] - L.x, n.road.z[n.i] - L.z), h = lighthouse(), [, hi] = rough(L.x, L.z, 5), y = hi + 0.1, c = Math.cos(rot), s = Math.sin(rot); clear(L.x, L.z, 11); put(h.m.build(), L.x, y, L.z, rot); world.addSolid({ x: L.x, z: L.z, r: 5 }); world.addSolid({ x: L.x - 6.1 * c - 0.6 * s, z: L.z + 6.1 * s - 0.6 * c, hw: 2.7, hd: 2.2, rot: rot + 0.25 }); sight('light', 'The lighthouse', 'on the windy cape', L.x, L.z); world.lamp = [L.x, y + h.lamp, L.z]; world.lights.push([L.x + s * 4, L.z + c * 4, 0.8, 9]); }
+}

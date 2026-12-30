@@ -18,7 +18,7 @@ void main() {
   if (info.a > .2) { vec3 W = world(vUv, d0); float dist = distance(W, uCam), air = 1. - exp(-max(dist - 40., 0.) / 1500.), low = exp(-max(W.y, 0.) / 60.); air = sat(air * (.75 + .5 * low)) * (info.a < .8 ? .4 : 1.); vec3 dir = (W - uCam) / dist; vec3 tone = mix(uAir, uSunCol * vec3(1., .93, .78), .45 * pow(sat(dot(dir, uSun)), 5.)); float g = dot(c, L); c = mix(c, g * vec3(.86, 1.02, 1.08), air * .55); c = mix(c, tone, air * .72); }
   o = vec4(c, 1.); }`;
 const RAYS = DEPTH + /* glsl */ `
-uniform sampler2D tInfo; uniform vec3 uSunUv; in vec2 vUv; out vec4 o; float open_(vec4 i) { return i.a < .2 ? 1. - i.b * .92 : 0.; }
+uniform sampler2D tInfo; uniform vec3 uSunUv; uniform vec4 uLamp; in vec2 vUv; out vec4 o; float open_(vec4 i) { return i.a < .2 ? 1. - i.b * .92 : 0.; }
 void main() {
   float d = texture(tDepth, vUv).r; vec3 W = world(vUv, d), dir = W - uCam; float dist = length(dir); dir /= dist; dist = min(dist, 2600.); ivec2 g = ivec2(gl_FragCoord.xy) & 3; float j = (float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.)[g.x + g.y * 4] + .5) / 16., lit = 0., sky = 0., mu = sat(dot(dir, uSun));
   float near = min(dist, 75.); for (int i = 0; i < 10; i++) { vec3 p = uCam + dir * near * (float(i) + j) / 10.; vec4 c = uShadowMat * vec4(p, 1.); lit += c.x > .01 && c.x < .99 && c.y > .01 && c.y < .99 ? texture(uShadowTex, vec3(c.xy, min(c.z, 1.))) : 1.; }
@@ -26,12 +26,15 @@ void main() {
   float len = min(dist, dir.y > .02 ? 420. / dir.y : 2600.), w = 0.; for (int i = 0; i < 12; i++) { float t = (float(i) + j) / 12.; t *= t; vec3 p = uCam + dir * len * t; float k = exp(-max(p.y, 0.) / 190.) * (.25 + t); sky += smoothstep(.15, .9, cloudT(p)) * k; w += k; } sky /= w; float haze = 1. - exp(-len / 1500.);
   // light that streams past leaves and cloud rims toward the eye
   float rad = 0., wsum = 0.; if (uSunUv.z > 0.) { vec2 st = (uSunUv.xy - vUv) * .62 / 18., q = vUv + st * j; float k = 1.; for (int i = 0; i < 18; i++) { q += st; float open = q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? .35 : open_(texture(tInfo, q)); rad += open * k; wsum += k; k *= .95; } rad /= wsum; }
-  float near01 = near / 75., vol = lit / 10. * near01; o = vec4(vol * (.04 + .50 * pow(mu, 3.)) + (sky * 1.15 - .15) * haze * (.10 + .50 * mu * mu), rad * uSunUv.z * pow(mu, 5.), 0., 1.); }`;
+  // the lighthouse sweeps its beam over sea and land: where the view passes close to that line of light
+  float sweep = 0.; if (uNight > .3 && uLamp.y > 0.) { vec3 B = vec3(sin(uLamp.w), .012, cos(uLamp.w)), w0 = uCam - uLamp.xyz; float b = dot(dir, B), dn = dot(dir, w0), e = dot(B, w0), den = max(1. - b * b, .002), t = clamp((b * e - dn) / den, 0., dist), s = max(e + b * t, 0.); t = clamp(s * b - dn, 0., dist); s = max(dot(w0 + dir * t, B), 0.);
+    float r = .7 + s * .045, off = length(w0 + dir * t - B * s) / r; sweep = exp(-off * off * 1.6) * exp(-s / 210.) * min(1. / sqrt(den), 3.) * uNight; }
+  float near01 = near / 75., vol = lit / 10. * near01; o = vec4(vol * (.04 + .50 * pow(mu, 3.)) + (sky * 1.15 - .15) * haze * (.10 + .50 * mu * mu), rad * uSunUv.z * pow(mu, 5.), min(sweep, 1.), 1.); }`;
 const FINAL = /* glsl */ `
 uniform sampler2D tCol, tRay; uniform vec2 uRes; uniform float uFade; in vec2 vUv; out vec4 o;
 void main() {
-  vec3 c = texture(tCol, vUv).rgb; vec2 k = 4. / uRes, ray = (texture(tRay, vUv + k).rg + texture(tRay, vUv - k).rg + texture(tRay, vUv + vec2(k.x, -k.y)).rg + texture(tRay, vUv - vec2(k.x, -k.y)).rg) * .25;
-  vec3 beam = uSunCol * vec3(1.05, .92, .68) * uGrade.z; c = 1. - (1. - min(c, 1.)) * (1. - min(beam * (max(ray.r, 0.) * .85 + ray.g * .34), .8));
+  vec3 c = texture(tCol, vUv).rgb; vec2 k = 4. / uRes, kk = k * vec2(1., -1.); vec3 ray = (texture(tRay, vUv + k).rgb + texture(tRay, vUv - k).rgb + texture(tRay, vUv + kk).rgb + texture(tRay, vUv - kk).rgb) * .25;
+  vec3 beam = uSunCol * vec3(1.05, .92, .68) * uGrade.z; c = 1. - (1. - min(c, 1.)) * (1. - min(beam * (max(ray.r, 0.) * .85 + ray.g * .34), .8)); c = 1. - (1. - min(c, 1.)) * (1. - vec3(1., .86, .55) * ray.b * .55);
   float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, uGrade.x); c = mix(c, c * c * (3. - 2. * c), uGrade.y);
   c = mix(c, vec3(.98, .95, .88), uFade); o = vec4(c, 1.); }`;
 

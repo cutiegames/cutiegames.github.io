@@ -5,7 +5,7 @@ export class Nav {
   constructor(world) {
     this.w = world; this.roads = world.roads.filter((r) => !r.lane); this.base = []; let n = 0; for (const r of this.roads) { this.base.push(n); n += r.n; } this.n = n; this.links = new Map(); const id = (r, i) => this.base[this.roads.indexOf(r)] + i, add = (a, b, d) => { (this.links.get(a) || this.links.set(a, []).get(a)).push([b, d]); };
     for (const r of this.roads) for (const [q, e] of r.ends.entries()) if (e) { const a = id(r, q ? r.n - 1 : 0), b = id(e.road, e.i); add(a, b, 1); add(b, a, 1); }
-    this.id = id; this.places = [...world.villages.map((v) => ({ id: v.id, name: v.name, sub: v.sub, style: v.style, x: v.x, z: v.z, road: v.road, i: v.i })), (() => { const r = this.roads[this.roads.length - 1]; return { id: 'lookout', name: 'The lookout', sub: 'the top of the island', x: world.lookout.x, z: world.lookout.z, road: r, i: r.n - 3 }; })()];
+    this.id = id; this.places = [...world.villages.map((v) => ({ id: v.id, name: v.name, sub: v.sub, style: v.style, x: v.x, z: v.z, road: v.road, i: v.i })), (() => { const r = this.roads[this.roads.length - 1]; return { id: 'lookout', name: 'The lookout', sub: 'the top of the island', x: world.lookout.x, z: world.lookout.z, road: r, i: r.n - 3 }; })(), ...(world.sights || [])];
   }
   split(k) { let q = this.base.length - 1; while (this.base[q] > k) q--; return [this.roads[q], k - this.base[q]]; }
   near(x, z) { let b = null, bd = 1e9; for (const r of this.roads) for (let i = 0; i < r.n; i++) { const d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; b = [r, i]; } } return b; }
