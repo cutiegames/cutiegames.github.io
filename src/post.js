@@ -33,7 +33,7 @@ void main() {
 const FINAL = /* glsl */ `
 uniform sampler2D tCol, tRay; uniform vec2 uRes; uniform float uFade; in vec2 vUv; out vec4 o;
 void main() {
-  vec3 c = texture(tCol, vUv).rgb; vec2 k = 4. / uRes, kk = k * vec2(1., -1.); vec3 ray = (texture(tRay, vUv + k).rgb + texture(tRay, vUv - k).rgb + texture(tRay, vUv + kk).rgb + texture(tRay, vUv - kk).rgb) * .25;
+  vec3 c = texture(tCol, vUv).rgb; vec3 ray = vec3(0.); { /* nine looks weigh 4 by 4 grains exactly alike, so the grain of the light cancels out */ vec2 z = vec2(textureSize(tRay, 0)), t = vUv * z - 1., i = floor(t), f = t - i; vec3 px = vec3(i.x - .5 + 1. / (2. - f.x), i.x + 2., i.x + 3.5) / z.x, py = vec3(i.y - .5 + 1. / (2. - f.y), i.y + 2., i.y + 3.5) / z.y, wx = vec3(2. - f.x, 2., f.x) * .25, wy = vec3(2. - f.y, 2., f.y) * .25; for (int b = 0; b < 3; b++) for (int a = 0; a < 3; a++) ray += textureLod(tRay, vec2(px[a], py[b]), 0.).rgb * wx[a] * wy[b]; }
   vec3 beam = uSunCol * vec3(1.05, .92, .68) * uGrade.z; c = 1. - (1. - min(c, 1.)) * (1. - min(beam * (max(ray.r, 0.) * .85 + ray.g * .34), .8)); c = 1. - (1. - min(c, 1.)) * (1. - vec3(1., .86, .55) * ray.b * .55);
   float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, uGrade.x); c = mix(c, c * c * (3. - 2. * c), uGrade.y);
   c = mix(c, vec3(.98, .95, .88), uFade); o = vec4(c, 1.); }`;
