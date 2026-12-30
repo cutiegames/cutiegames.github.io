@@ -67,6 +67,8 @@ export class Pool {
 }
 
 /** Many copies of one thing. Every frame the ones in view are gathered into a near and a far buffer, and those near the van into a shadow buffer. */
+/** How much of [everyone, the day people, the night people, those of the dark] is about just now: 0 to 1. */
+export const HUSH = [1, 1, 0, 0];
 export class Scatter {
   /** items: [x, y, z, scale, rotation, seed, r, g, b] */
   constructor(scene, shadowScene, items, { near, mid, far, mat, farMat, shadowMat, range = 60, midRange = 0, cut = 1e9, radius = 4, shadowGeo, pool }) {
@@ -83,6 +85,7 @@ export class Scatter {
     const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; const j = o / 3; a[q + 9] = E[j]; a[q + 10] = E[j + 1]; a[q + 11] = E[j + 2]; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; };
     for (let i = 0, o = 0; i < this.n; i++, o += 9) {
       const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue; grow = q > C * 0.64 ? 1 - ((Math.sqrt(q / C) - 0.8) / 0.2) ** 2 : 1; // far things grow in slowly instead of appearing
+      if (this.gone && this.gone[i]) { grow *= HUSH[this.gone[i]]; if (grow < 0.02) continue; }
       if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o);
       let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
       if (on) { const e = 0.75 + 0.5 * (d[o + 5] % 1); put(q < R * e || !this.far ? this.near : this.mid && q < B * e ? this.mid : this.far, o); }
