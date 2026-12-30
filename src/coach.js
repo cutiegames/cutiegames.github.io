@@ -21,14 +21,15 @@ const seam = (q) => { q = q > 3 ? 6 - q : q; return 1.21 - 0.70 * Math.pow(Math.
 
 /** Panels between two heights, along a list of q. */
 function sheet(m, qs, lo, hi, rows, col, mat = SHINE, ink = 1) {
+  if (Mesher.low) { rows = Math.max(2, Math.ceil(rows / (Mesher.low > 1 ? 4 : 2))); if (Mesher.low > 1 || qs.length > 200) qs = qs.filter((_, i) => i % (Mesher.low > 1 ? 3 : 2) === 0 || i === qs.length - 1); }
   const P = [], idx = [], n = qs.length; for (let j = 0; j <= rows; j++) for (const q of qs) { const a = lo(q), b = Math.max(hi(q), a + 1e-4); P.push(...skin(q, lerp(a, b, j / rows))); }
   for (let j = 0; j < rows; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i, b = a + n; idx.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(idx); g.computeVertexNormals();
   { const N = g.attributes.normal.array; for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 3, y = lerp(lo(qs[i]), Math.max(hi(qs[i]), lo(qs[i]) + 1e-4), j / rows), s = skin(qs[i], y, 1e-3)[3]; N[k] = s[0]; N[k + 1] = s[1]; N[k + 2] = s[2]; } } m.add(g, col, mat, ink); }
 /** A strip of trim that follows the surface. */
-const trim = (m, pts, r, col, mat, ink = 0.5, seg = 6, closed = false, steps = pts.length * 2) => m.tube(pts, r, col, mat, ink, seg, closed, steps);
+const trim = (m, pts, r, col, mat, ink = 0.5, seg = 6, closed = false, steps = pts.length * 2) => (Mesher.low > 1 && r < 0.03 ? m : m.tube(pts, r, col, mat, ink, seg, closed, steps));
 /** Upholstery: a box with soft corners that bulges a little. */
 export function soft(m, x, y, z, w, h, d, r, col, mat, ink, fn, rot, puff = 0) {
-  const g = new THREE.BoxGeometry(w, h, d, Math.min(36, Math.ceil(w * 26)), Math.ceil(h * 9) + 2, 5), p = g.attributes.position, n = g.attributes.normal, a = [w / 2 - r, h / 2 - r, d / 2 - r], v = [0, 0, 0];
+  const g = new THREE.BoxGeometry(w, h, d, Mesher.low ? 6 : Math.min(36, Math.ceil(w * 26)), Mesher.low ? 3 : Math.ceil(h * 9) + 2, Mesher.low ? 3 : 5), p = g.attributes.position, n = g.attributes.normal, a = [w / 2 - r, h / 2 - r, d / 2 - r], v = [0, 0, 0];
   for (let i = 0; i < p.count; i++) { const q = [p.getX(i), p.getY(i), p.getZ(i)]; let l = 0; for (let k = 0; k < 3; k++) { v[k] = q[k] - clamp(q[k], -a[k], a[k]); l += v[k] * v[k]; } l = Math.sqrt(l) || 1; const u = v.map((e) => e / l), f = puff * (1 - (q[0] * 2 / w) ** 2) * (1 - (q[1] * 2 / h) ** 2); p.setXYZ(i, ...q.map((e, k) => clamp(e, -a[k], a[k]) + u[k] * r + (k === 2 ? Math.sign(q[2]) * f : 0))); n.setXYZ(i, ...u); }
   return m.at(x, y, z, g, col, mat, ink, fn, rot);
 }
@@ -86,7 +87,7 @@ export function body() {
   curtains(m); cabin(m); return m.build();
 }
 function curtains(m) { // gathered by a tie halfway down
-  const drape = (z0, z1, sd, lean) => { const nx = 26, ny = 16, P = [], I = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const v = j / ny, u = i / nx, y = lerp(2.22, 1.40, v), pinch = 1 - 0.62 * Math.exp(-(((v - 0.66) / 0.16) ** 2)) - 0.12 * smooth(0, 0.5, v), edge = lean > 0 ? z1 : z0, w = (z1 - z0) * pinch, z = lean > 0 ? edge - w * (1 - u) : edge + w * u, f = Math.sin(u * TAU * 4.5) * 0.024 * (0.5 + 0.5 * pinch) + Math.sin(u * 9 + v * 3) * 0.006, q = 0.955 - ((y - 1.37) / 0.91) * 0.095 - 0.075; P.push((q - f) * sd, y, z); } for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); m.add(g, CURTAIN, 6, 0.6); const e = lean > 0 ? z1 : z0, w = (z1 - z0) * 0.30; m.at(0.87 * sd - 0.02 * sd, 1.68, e - lean * w * 0.55, new THREE.TorusGeometry(1, 0.13, 6, 16), [0.84, 0.36, 0.22], 6, 0.5, null, [Math.PI / 2, 0, 0], 0.042, w * 0.56, 0.12); };
+  const drape = (z0, z1, sd, lean) => { const nx = Mesher.low ? 18 : 26, ny = Mesher.low ? 6 : 16, P = [], I = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const v = j / ny, u = i / nx, y = lerp(2.22, 1.40, v), pinch = 1 - 0.62 * Math.exp(-(((v - 0.66) / 0.16) ** 2)) - 0.12 * smooth(0, 0.5, v), edge = lean > 0 ? z1 : z0, w = (z1 - z0) * pinch, z = lean > 0 ? edge - w * (1 - u) : edge + w * u, f = Math.sin(u * TAU * 4.5) * 0.024 * (0.5 + 0.5 * pinch) + Math.sin(u * 9 + v * 3) * 0.006, q = 0.955 - ((y - 1.37) / 0.91) * 0.095 - 0.075; P.push((q - f) * sd, y, z); } for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); m.add(g, CURTAIN, 6, 0.6); const e = lean > 0 ? z1 : z0, w = (z1 - z0) * 0.30; m.at(0.87 * sd - 0.02 * sd, 1.68, e - lean * w * 0.55, new THREE.TorusGeometry(1, 0.13, 6, 16), [0.84, 0.36, 0.22], 6, 0.5, null, [Math.PI / 2, 0, 0], 0.042, w * 0.56, 0.12); };
   for (const sd of [1, -1]) { m.tube([[0.80 * sd, 2.235, 0.95], [0.80 * sd, 2.235, -1.5]], 0.010, CHROME, 7, 0.4, 5); drape(0.36, 0.62, sd, -1); drape(0.02, 0.24, sd, 1); drape(-0.50, -0.30, sd, -1); drape(-0.80, -0.60, sd, 1); drape(-1.44, -1.22, sd, -1); }
 }
 function cabin(m) {
@@ -108,7 +109,7 @@ function cabin(m) {
   soft(m, -0.42, 1.28, -1.50, 0.72, 0.36, 0.42, 0.05, [0.72, 0.44, 0.26], 9, 0.8); for (const x of [-0.62, -0.22]) m.box(x, 1.28, -1.50, 0.05, 0.372, 0.432, [0.48, 0.28, 0.18], 9, 0.6); m.tube([[-0.52, 1.46, -1.50], [-0.50, 1.52, -1.50], [-0.34, 1.52, -1.50], [-0.32, 1.46, -1.50]], 0.018, INK, 0, 0.4); soft(m, 0.38, 1.24, -1.52, 0.66, 0.28, 0.42, 0.05, [0.44, 0.66, 0.72], 0, 0.8); for (const x of [0.60, 0.16]) for (const z of [-1.32, -1.72]) m.ball(x, 1.37, z, 0.03, 0.03, 0.03, CHROME, 7, 0.4, undefined, 8); m.cyl(0.38, 1.44, -1.52, 0.10, 0.10, 0.52, [0.95, 0.72, 0.40], 6, 0.7, [0, 0, Math.PI / 2], 16); m.box(0, 1.02, -1.50, 1.7, 0.22, 0.5, [0.62, 0.42, 0.30], 9, 0.5);
 }
 
-const ring = (list, s = 1) => new THREE.LatheGeometry((s < 0 ? [...list].reverse() : list).map(([r, x]) => new THREE.Vector2(r, x)), 40), TURN = [0, 0, -Math.PI / 2];
+const ring = (list, s = 1) => new THREE.LatheGeometry((s < 0 ? [...list].reverse() : list).map(([r, x]) => new THREE.Vector2(r, x)), Mesher.low ? 20 : 40), TURN = [0, 0, -Math.PI / 2];
 /** The everyday wheel: tall tyre, cream steel rim with slots, a chrome cap. Outside is +x. */
 export function roadWheel() {
   const m = new Mesher(), w = 0.095; m.at(0, 0, 0, ring([[0.262, -w * 0.72], [0.30, -w * 0.98], [0.348, -w], [0.378, -w * 0.80], [0.390, -w * 0.42], [0.392, 0], [0.390, w * 0.42], [0.378, w * 0.80], [0.348, w], [0.30, w * 0.98], [0.262, w * 0.72]]), [0.235, 0.225, 0.26], 0, 0.9, null, TURN);
