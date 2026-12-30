@@ -1,0 +1,238 @@
+// The brushes: one shader each for ground, road, sea, sky, solid things, foliage and grass.
+import { THREE, U, material } from './engine.js';
+import { SIZE, ROAD_HALF } from './world.js';
+import { CLOUD } from './textures.js';
+
+const MEADOW = /* glsl */ `
+vec4 lodN(vec2 p, float m) { return textureLod(uNoise, p / m, 2.); }
+// Broad washes of the open land; grass blades take their colour from here too. lush 0..1 turns it to forest floor.
+vec3 meadow(vec2 p, vec2 slope, float lush, float rough) {
+  vec4 big = lodN(p, 170.), mid = lodN(p + 40., 58.);
+  float face = dot(normalize(vec3(-slope.x, 1., -slope.y)), normalize(vec3(-.55, .8, -.3))) - .8, t = face * 1.1 + (big.g - .5) * .55 + (mid.r - .5) * .3 + rough;
+  vec3 c = mix(vec3(.500, .635, .385), vec3(.655, .735, .400), smoothstep(-.11, -.05, t));
+  c = mix(c, vec3(.775, .785, .440), smoothstep(.02, .07, t)); c = mix(c, vec3(.875, .820, .520), smoothstep(.14, .20, t));
+  c = mix(c, c * vec3(.88, .95, .88), smoothstep(.55, .59, mid.g + rough)); c = mix(c, vec3(.845, .770, .545), .5 * smoothstep(.62, .67, big.r + rough));
+  return mix(c, mix(vec3(.395, .520, .330), vec3(.560, .600, .360), smoothstep(.48, .54, mid.g + rough)), lush * .75);
+}`;
+
+export function terrainMaterial(cells) {
+  return material(/* glsl */ `
+  in vec3 iPatch; in float aSkirt; out vec3 vW; out float vCell;
+  void main() { vec2 xz = iPatch.xy + position.xz * iPatch.z; float cell = iPatch.z * CELLS_INV, h = groundAt(xz); vec4 f = fieldAt(xz);
+    h -= smoothstep(${ROAD_HALF}+ .6 + cell, ${ROAD_HALF} - .6, f.a) * (.16 + cell * .16);
+    vCell = cell; vW = vec3(xz.x, h - aSkirt * (1.5 + cell * 1.5), xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, MEADOW + /* glsl */ `
+  in vec3 vW; in float vCell; uniform float uLake;
+  vec3 rockPaint(vec3 w, vec3 n, vec4 dab, float sh, float ndl) {
+    float bend = texture(uNoise, w.xz / 40.).r * 3., band = fract((w.y + bend + (dab.r - .5) * .8) / 3.4), k = h11(floor((w.y + bend + (dab.r - .5) * .8) / 3.4));
+    vec4 cell = texture(uCell, vec2(w.x + w.z * .8, w.y * .55 + (w.x - w.z) * .1) / 58.);
+    vec3 c = mix(vec3(.925, .800, .595), vec3(.830, .640, .440), smoothstep(.35, .75, k)); c = mix(c, vec3(.905, .845, .745), smoothstep(.55, .8, h11(cell.g * 37.)) * .75);
+    c *= mix(.86, 1., smoothstep(.0, .12, band)); c = mix(c, c * vec3(.80, .78, .86), smoothstep(.45, .3, cell.g + (dab.g - .5) * .3) * .65);
+    float facet = dot(cell.ba - .5, vec2(-1.2, .7)) + (dab.r - .5) * .35;
+    c = washes(c, ndl * .9 + facet * .7, sh, (dab.g - .5) * .2); c = mix(c, c * vec3(.55, .48, .52), smoothstep(.09, .02, cell.r) * .55);
+    return c;
+  }
+  void main() {
+    vec2 p = vW.xz; vec4 f = fieldAt(p), m = maskAt(p); float h = f.r, dist = length(uCam - vW), sl = length(f.gb);
+    vec3 n = normalize(vec3(-f.g, 1., -f.b)); vec4 dab = texture(uDab, p / 9.), fine = texture(uDab, p.yx / 2.6), nz = texture(uNoise, p / 23.), wide = texture(uDab, p / 41.);
+    float rough = (dab.r - .5) * .16 + (fine.g - .5) * .10 * smoothstep(70., 10., dist) + (wide.r - .5) * .1;
+    float sh = sunShadow(vW, n) * cloudShade(p), ndl = dot(n, uSun);
+    vec3 c = meadow(p, f.gb, m.b, rough), base = c;
+    // forest litter, trodden earth
+    c = mix(c, mix(vec3(.700, .560, .380), vec3(.80, .67, .46), step(.5, fine.r)), m.b * .5 * smoothstep(.52, .6, nz.r + rough));
+    // crops: ploughed earth between the rows
+    float crop = m.a * 255. / 80.; if (crop > .5) c = mix(c, mix(vec3(.72, .58, .42), vec3(.80, .68, .48), smoothstep(.45, .55, dab.r)), .75);
+    // roadside: pale dust that frays into the grass
+    float dust = smoothstep(${ROAD_HALF} + 3.4, ${ROAD_HALF} + .6, f.a + (nz.g - .5) * 5. + (dab.g - .5) * 2.5); c = mix(c, mix(vec3(.875, .790, .610), vec3(.93, .86, .70), smoothstep(.45, .6, dab.r)), dust * .92);
+    // village lanes: big pale flagstones with whitewashed joints
+    float pv = smoothstep(.35, .55, m.g + (dab.r - .5) * .35);
+    if (pv > 0.) { vec4 cell = texture(uCell, p / 17.); vec3 flag = mix(vec3(.835, .775, .690), vec3(.905, .860, .780), cell.g); flag = mix(flag, vec3(.965, .950, .915), smoothstep(.13, .05, cell.r)); c = mix(c, flag * (1. + (fine.r - .5) * .08), pv); }
+    // sand below, with the wet edge the last wave left
+    float lakeside = uLake > 0. ? smoothstep(75., 60., distance(p, vec2(262., -95.))) : 0., sea = lakeside > .5 ? 13.6 : 0., up = h - sea;
+    float sandTop = lakeside > .5 ? .5 : 2.7, sandy = smoothstep(sandTop + .35, sandTop - .1, up + (nz.r - .5) * 1.5 + (dab.r - .5) * .7) * smoothstep(.75, .5, sl);
+    float cliff = smoothstep(.62, .80, sl + (dab.r - .5) * .28 + (nz.g - .5) * .3) * (1. - pv);
+    if (sandy > 0.) { vec2 q = rot(p, .35); vec4 s = texture(uDab, q / vec2(26., 15.)); vec3 sand = mix(vec3(.972, .885, .725), vec3(.955, .840, .660), smoothstep(.46, .60, s.r + (nz.r - .5) * .6)); sand = mix(sand, vec3(.99, .935, .80), .6 * smoothstep(.56, .62, s.g));
+      sand *= 1. + (fine.a - .5) * .05 + (texture(uNoise, p * 1.3).a - .5) * .06 * smoothstep(25., 4., dist);
+      float ripple = sin(q.y * 7. + nz.r * 26. + s.r * 4.); sand *= 1. + .035 * smoothstep(.3, .9, ripple) * smoothstep(40., 8., dist) * smoothstep(.45, .6, nz.g);
+      float reach = lakeside > .5 ? .05 : max(swash(p, uTime), max(swash(p, uTime - 1.3), swash(p, uTime - 2.6)) * .96), wet = smoothstep(.03, -.03, up - reach - .02 + (dab.r - .5) * .03); sand = mix(sand, mix(vec3(.800, .655, .490), vec3(.80, .74, .71), .5 * smoothstep(.45, .6, s.g)), wet * .85);
+      c = mix(c, sand, sandy); c *= 1. - .12 * sandy * smoothstep(.6, .9, m.r); }
+    c *= 1. - .30 * m.r * (1. - .6 * sandy) * mix(.5, 1., smoothstep(60., 110., dist));
+    vec3 lit = c * mix(uShade, uSunCol, smoothstep(-.02, .14, ndl) * sh); float ink = 0.;
+    if (cliff > 0.) { vec3 r = rockPaint(vW, n, texture(uDab, vec2(p.x + p.y, vW.y) / 9.), sh, ndl); r = mix(r, r * vec3(.62, .60, .58), smoothstep(1.1, .3, vW.y - sea + (dab.r - .5))); lit = mix(lit, r, cliff); ink = cliff * .6; }
+    put(lit, n, .02 + .3 * step(.5, cliff), ink, 1.);
+  }`, { uniforms: { uLake: { value: 1 } }, defines: { CELLS_INV: (1 / cells).toFixed(8) } });
+}
+
+export function roadMaterial() {
+  return material(/* glsl */ `in vec3 aRoad; out vec3 vR; out vec3 vW; out vec3 vN; void main() { vR = aRoad; vN = normal; vW = position; vW.y += min(distance(position, uCam) * .0012, .5); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, /* glsl */ `
+  in vec3 vR, vW, vN;
+  void main() { // vR: across (m), along (m), 1 away from crossings
+    float dist = length(uCam - vW), a = abs(vR.x); vec2 q = vec2(vR.x, vR.y); vec4 dab = texture(uDab, q.yx / vec2(13., 6.)), fine = texture(uDab, q.yx / 2.9), nz = texture(uNoise, vW.xz / 31.);
+    vec3 c = mix(vec3(.665, .640, .650), vec3(.735, .705, .690), smoothstep(.42, .58, dab.r + (nz.r - .5) * .7)); c = mix(c, vec3(.60, .585, .625), .55 * smoothstep(.60, .66, dab.g));
+    c = mix(c, vec3(.80, .765, .725), .35 * smoothstep(.9, .1, abs(a - 1.9)) ); c *= 1. + (fine.a - .5) * .07;
+    float worn = smoothstep(.30, .42, nz.g + (fine.r - .5) * .35), aa = max(fwidth(vR.x), .01);
+    float dash = smoothstep(.10 + aa, .10, a) * smoothstep(-.02, .06, sin(vR.y * TAU / 9.) - .1), edge = smoothstep(.09 + aa, .09, abs(a - ${ROAD_HALF} + .55));
+    c = mix(c, vec3(.965, .945, .895), max(dash, edge) * vR.z * worn * .92);
+    c = mix(c, vec3(.885, .800, .630), smoothstep(${ROAD_HALF} - .5, ${ROAD_HALF}, a + (dab.r - .5) * .9 + (fine.g - .5) * .5));
+    float sh = sunShadow(vW, vN) * cloudShade(vW.xz); c *= mix(uShade, uSunCol, smoothstep(-.02, .14, dot(vN, uSun)) * sh); put(c, vN, .02, 0., 1.);
+  }`, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+}
+
+export const SKYFN = /* glsl */ `
+vec3 skyWash(float h) { vec3 c = mix(uSkyLow, mix(uSkyLow, uSkyMid, .55), smoothstep(0., .13, h)); c = mix(c, uSkyMid, smoothstep(.08, .28, h)); return mix(c, uSkyTop, smoothstep(.22, .85, h)); }
+vec3 skySoft(vec3 d) { float h = max(d.y, 0.), n = textureLod(uNoise, d.xz / (h + .35) * .17 + uTime * .0006, 2.).g; vec3 c = mix(skyWash(h), mix(vec3(.95), uSunCol, .5), smoothstep(.50, .68, n) * .5); return c + uSunCol * vec3(.16, .12, .05) * pow(sat(dot(d, uSun)), 10.); }`;
+
+export function waterMaterial(lake) {
+  return material(/* glsl */ `out vec3 vW; ${lake ? '' : 'uniform vec3 uGrid;'}
+  void main() { vec3 p = position; ${lake ? 'vW = (modelMatrix * vec4(p, 1.)).xyz;' : /* glsl */ `p.xz = uGrid.xy + p.xz; float deep = smoothstep(-1., -6., fieldAt(p.xz).r), near = smoothstep(220., 40., distance(p.xz, uCam.xz));
+    p.y = (sin(dot(p.xz, vec2(.31, .19)) - uTime * 1.1) * .16 + sin(dot(p.xz, vec2(-.17, .43)) - uTime * 1.3) * .10) * deep * near + swash(p.xz, uTime) * smoothstep(-1.2, 0., fieldAt(p.xz).r) + .02; vW = p;`}
+    gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, SKYFN + /* glsl */ `
+  in vec3 vW;
+  vec3 ramp(float d) { const vec3 S = vec3(.875, .745, .600); vec3 c = mix(S, vec3(.808, .690, .555), sat(d / .07)); c = mix(c, vec3(.725, .765, .655), sat((d - .07) / .2)); c = mix(c, vec3(.645, .805, .720), sat((d - .27) / .34)); c = mix(c, vec3(.480, .765, .735), sat((d - .61) / .5)); c = mix(c, vec3(.255, .665, .720), sat((d - 1.1) / .8)); c = mix(c, vec3(.125, .555, .690), sat((d - 1.9) / 1.2)); c = mix(c, vec3(.070, .430, .640), sat((d - 3.1) / 2.)); return mix(c, vec3(.062, .345, .580), sat((d - 5.1) / 6.)); }
+  float web(vec2 p, float t) { vec2 w = (texture(uNoise, p / 9. + t * .013).rg - .5) * 1.6; float a = texture(uCell, (p + w + t * vec2(.05, .03)) / 30.).r, b = texture(uCell, (p.yx * 1.13 - w + t * vec2(-.04, .05)) / 34. + .4).r; return smoothstep(.16, .0, a) * .8 + smoothstep(.13, .0, b) * .5; }
+  void main() {
+    vec2 p = vW.xz; vec4 f = fieldAt(p); float dist = length(uCam - vW), away = length(p); vec3 V = (uCam - vW) / dist;
+    float ground = away > 790. ? -14. : f.r, level = ${lake ? 'vW.y' : 'swash(p, uTime) * smoothstep(-1.6, 0., ground)'}, d = level - ground; if (d < -.004) discard;
+    float slope = max(length(f.gb), .035), shore = d / slope; // metres to the edge
+    vec4 dab = texture(uDab, p / 21. + uTime * .0022), dab2 = texture(uDab, rot(p, .6) / vec2(74., 31.) - uTime * .001), nz = texture(uNoise, p / 63. + uTime * .0016), broad = texture(uNoise, p / 420.);
+    float tone = (dab.r - .5) * .34 + (nz.r - .5) * .9 + (dab2.g - .5) * .3, dd = d * (1. + tone * smoothstep(.1, 1.2, d)); vec3 c = ramp(dd);
+    // reefs and weed on the bed
+    float reef = smoothstep(.57, .63, texture(uNoise, p / 88. + .3).r + (dab.g - .5) * .2) * smoothstep(1., 2., d) * smoothstep(6., 3., d); c = mix(c, c * vec3(.62, .84, .74), reef * .8);
+    c = mix(c, c * mix(vec3(.86, .93, .98), vec3(1.12, 1.07, 1.02), smoothstep(.47, .53, broad.g + (dab2.r - .5) * .3)), smoothstep(3., 8., d) * .7);
+    float sh = sunShadow(vW, vec3(0., 1., 0.)) * cloudShade(p);
+    float ca = web(p, uTime) * smoothstep(.12, .6, d) * smoothstep(5.5, 1.5, d) * smoothstep(120., 30., dist); c = mix(c, mix(c * 1.22, vec3(.90, .98, .90), .45), sat(ca) * .62 * sh);
+    // light and dark strokes that lie level in the picture
+    float px = dist * uPx / max(V.y, .04), big = exp2(floor(log2(max(px * 60., 3.)))); vec2 q = rot(p, .5 + floor(atan(V.x, V.z) * 2.) * .5); vec4 st = mix(texture(uDab, q / vec2(big * 2.4, big * 5.) + uTime * .003), texture(uDab, q / vec2(big * 4.8, big * 10.) + uTime * .003), .5);
+    float open = smoothstep(.8, 3., d); c = mix(c, c * vec3(.80, .90, .95), smoothstep(.55, .62, st.r) * .55 * open); c = mix(c, c * 1.12 + vec3(.03, .05, .05), smoothstep(.57, .63, st.g) * .6 * open);
+    // sky on the water at low angles
+    float fr = pow(1. - max(V.y, 0.), 4.); vec3 R = normalize(vec3(-V.x + (dab.r - .5) * .22, V.y + .08, -V.z + (dab.g - .5) * .22)); vec3 sky = skySoft(R);
+    sky = mix(sky, uSkyTop * vec3(.75, .95, 1.05), .45); c = mix(c, mix(c, sky, .58), fr * smoothstep(.25, .75, fr * .7 + st.r * .6) * smoothstep(.04, .5, d)); c *= mix(mix(vec3(1.), uShade, .7), uSunCol, sh);
+    // the sun's road
+    vec3 H = normalize(V + uSun); float gl = pow(max(dot(normalize(vec3((nz.g - .5) * .5 + (dab.r - .5) * .55, 1., (nz.r - .5) * .5 + (dab.g - .5) * .55)), H), 0.), 90.); c = mix(c, uSunCol * vec3(1.02, .99, .90), smoothstep(.35, .6, gl) * .8 * sh * smoothstep(.2, 1., d));
+    // foam: a lace at the edge, combers behind it, a collar round the cliffs
+    vec4 lace = texture(uCell, (p + (nz.rg - .5) * 5.) / 21.), lace2 = texture(uCell, p.yx / 9. + uTime * .004); float holes = smoothstep(.34, .10, lace.r) * .7 + smoothstep(.3, .06, lace2.r) * .4 + (dab.r - .5) * .3;
+    ${lake ? 'float foam = smoothstep(.35, .1, shore) * .5;' : /* glsl */ `
+    float steep = smoothstep(.22, .4, length(f.gb)), run = shore + (nz.g - .5) * 1.4, foam = smoothstep(.55, .05, run) * .95, trail = smoothstep(5.5, .4, run) * smoothstep(-.02, .06, swash(p, uTime - .5) - level + .05); foam = max(foam, trail * smoothstep(.42, .6, holes + .22 * smoothstep(3., 0., run)));
+    float k = shore / 9. + uTime / 6.2 + textureLod(uNoise, p / 130., 1.).r * 2.6, w = fract(k), id = floor(k); float size = textureLod(uNoise, p / 57. + id * .37, 1.).g, line = smoothstep(.0, .05, w) * smoothstep(.34, .06, w), zone = smoothstep(30., 17., shore) * smoothstep(3., 7., shore) * (1. - steep) * smoothstep(.38, .52, size);
+    c = mix(c, c * vec3(.72, .86, .88), smoothstep(.86, 1., w) * zone * .8); foam = max(foam, zone * line * smoothstep(.30, .5, holes + .5 * smoothstep(.16, .04, w)));
+    float collar = smoothstep(4.6, .3, away > 790. ? 99. : d * 1.25 + (nz.r - .5) * 5. + .9 * sin(uTime * .9 + nz.g * 22.)) * steep; foam = max(foam, collar * smoothstep(.28, .5, holes + .3));
+    float caps = smoothstep(.66, .69, st.g + (broad.r - .5) * .5) * smoothstep(4., 9., d) * smoothstep(400., 60., dist); foam = max(foam, caps * .7);`}
+    vec3 fc = mix(vec3(.80, .86, .95), vec3(.99, .98, .955), smoothstep(.2, .7, foam)) * mix(uShade * 1.12, uSunCol, sh); c = mix(c, fc, sat(foam));
+    c = mix(c, uAir, smoothstep(700., 4200., dist) * .7);
+    put(c, vec3(0., 1., 0.), .5, 0., .5);
+  }`, { uniforms: lake ? {} : { uGrid: { value: new THREE.Vector3() } }, side: THREE.DoubleSide });
+}
+
+export function skyMaterial() {
+  return material(/* glsl */ `uniform mat4 uInv; out vec3 vD; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; vec4 w = uInv * vec4(p, 1., 1.); vD = w.xyz / w.w - uCam; gl_Position = vec4(p, 1., 1.); }`, SKYFN + /* glsl */ `
+  in vec3 vD; uniform sampler2D uCloud;
+  void main() {
+    vec3 d = normalize(vD); float az = degrees(atan(d.x, -d.z)), el = degrees(asin(d.y)), h = max(d.y, 0.); vec2 q = vec2(az, el + az * 42. / 360.);
+    float band = textureLod(uNoise, q / vec2(120., 42.), 0.).g - .5, streak = textureLod(uNoise, q / vec2(120., 14.) + .37, 0.).r - .5; vec3 c = skyWash(max(h + (band * .3 + streak * .07) * smoothstep(0., .2, h), 0.)); c = mix(c, mix(uSkyLow, vec3(.95), .3), smoothstep(.06, .24, band + streak * .4) * .4 * smoothstep(.05, .2, h));
+    float s = sat(dot(d, uSun)); c += uSunCol * vec3(1., .82, .5) * (.30 * pow(s, 9.) + .22 * pow(s, 60.)); c = mix(c, uSunCol * vec3(1.04, 1.02, .93), smoothstep(.9987, .9992, s + band * .0006));
+    vec2 uv = vec2(az / ${CLOUD.AZ}. + uTime * .00025, el / ${CLOUD.EL}.), dx = dFdx(uv), dy = dFdy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x);
+    vec4 k = textureGrad(uCloud, uv, dx, dy) * step(0., el) * smoothstep(${CLOUD.EL}., ${CLOUD.EL - 3}., el); k *= 1. - .22 * smoothstep(.44, .66, textureLod(uNoise, uv * vec2(9., 2.6), 0.).r);
+    float v = k.r / max(k.a, .01); vec3 cc = mix(mix(vec3(.72, .77, .87), uShade * 1.15, .35), mix(vec3(.87, .905, .94), uSunCol * .93, .45), smoothstep(.2, .7, v)); cc = mix(cc, mix(vec3(.985, .972, .935), uSunCol, .6), smoothstep(.72, .98, v)); cc += uSunCol * .14 * pow(s, 6.);
+    c = mix(c, cc, k.a);
+    // other islands, far away
+    float r1 = 1.6 * smoothstep(.5, .75, textureLod(uNoise, vec2(az / 180., .31), 1.).g) * (1. + .5 * textureLod(uNoise, vec2(az / 24., .7), 0.).r) , r2 = 2.6 * smoothstep(.55, .78, textureLod(uNoise, vec2(az / 360. + .4, .62), 1.).r) * (.7 + .7 * textureLod(uNoise, vec2(az / 36., .2), 0.).g);
+    float aa = fwidth(el) * 1.2; c = mix(c, mix(uAir, uSkyMid * vec3(.80, .86, .95), .55), smoothstep(aa, -aa, el - r2) * .9); c = mix(c, mix(uAir, vec3(.46, .60, .66), .55), smoothstep(aa, -aa, el - r1) * .95);
+    put(mix(c, uAir, smoothstep(.15, -.05, el)), vec3(0., 1., 0.), 0., 0., 0.);
+  }`, { uniforms: { uInv: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+}
+
+// ---- things ----
+const MOVE = /* glsl */ `
+in vec3 aCol, aMat, aPivot;
+#ifdef INST
+in vec4 iA; in vec2 iB; in vec3 iC;
+#else
+uniform vec4 uPose; uniform vec3 uTint; // x seed, y walk phase, z walk amount, w wind
+#endif
+vec3 spinX(vec3 p, float a) { return vec3(p.x, rot(p.yz, -a)); } vec3 spinY(vec3 p, float a) { vec2 q = rot(p.xz, a); return vec3(q.x, p.y, q.y); } vec3 spinZ(vec3 p, float a) { return vec3(rot(p.xy, -a), p.z); }
+void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, float wind) {
+  float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; return; }
+  if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3); q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
+  else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
+  else if (part < 3.5) q = spinZ(q, .10 * sin(t * 3.1 + p.x * 3.) + wind * .16 * sin(uTime * 14. + p.x * 5.));
+  else if (part < 4.5) q = spinX(q, sin(walk) * amount); else if (part < 5.5) q = spinX(q, -sin(walk) * amount);
+  else if (part < 6.5) q = spinZ(q, (.15 + .75 * sin(t * 7.)) * sign(q.x));
+  else if (part < 7.5) { float l = length(q); q += vec3(sin(uTime * 7. + l * 6.) * .12, sin(uTime * 9. + l * 7. + 1.) * .16, 0.) * l * (.35 + wind); }
+  else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7); 
+  p = aPivot + q;
+}`;
+const PLACE = /* glsl */ `
+#ifdef INST
+  vec3 o = iA.xyz; float s = iA.w, seed = iB.y; vec3 tint = iC; animate(p, n, seed, uTime * 5. + seed * 9., .0, 0.); vec3 loc = p;
+  float yaw = iB.x; vec2 xz = rot(p.xz, yaw); 
+  #if SOFT
+    vec2 aw = o.xz - uVan.xy; float l = length(aw), push = smoothstep(4.2, 1.6, l); o.xz += aw / max(l, .1) * push * 2.4; o.y = max(o.y, groundAt(o.xz)) + push * CRITTER * (.5 + .4 * abs(sin(uTime * 9.)));
+    float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
+  #endif
+  #if SWAY
+    xz += vec2(.8, .5) * sin(uTime * 1.3 + o.x * .2 + o.z * .13) * .02 * p.y * p.y * .25;
+  #endif
+  vec3 w = o + vec3(xz.x, p.y, xz.y) * s; vec2 nx = rot(n.xz, yaw); n = vec3(nx.x, n.y, nx.y);
+#else
+  float seed = uPose.x; vec3 tint = uTint; animate(p, n, seed, uPose.y, uPose.z, uPose.w); vec3 loc = p; vec3 w = (modelMatrix * vec4(p, 1.)).xyz; n = mat3(modelMatrix) * n;
+#endif
+`;
+export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, shadow = false, side } = {}) {
+  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, ...(inst ? { INST: 1 } : {}) };
+  const uniforms = inst ? {} : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+  if (shadow) return material(MOVE + /* glsl */ `void main() { vec3 p = position, n = normal; ${PLACE} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `void main() {}`, { defines, uniforms, shadow: true, side: THREE.DoubleSide, colorWrite: false });
+  return material(MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed;
+  void main() { vec3 p = position, n = normal; vLN = n; ${PLACE} vL = position; vW = w; vN = n; vM = aMat; vC = aCol.x < 0. ? tint * -aCol.x : aCol; vSeed = seed; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, SKYFN + /* glsl */ `
+  in vec3 vW, vN, vL, vLN, vC; flat in vec3 vM; flat in float vSeed;
+  void main() {
+    vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
+    vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW.xz), ndl = dot(n, uSun), wob = 0.; vec4 dab;
+    if (mat == 2.) { // fur: short strokes laid down the body
+      dab = dabsOn(L * vec3(1., .42, 1.), ln, .9); vec4 f2 = dabsOn(L * vec3(1., .3, 1.), ln, .23); wob = (dab.r - .5) * .55 + (f2.g - .5) * .5 * smoothstep(16., 5., dist); c *= 1. + (dab.g - .5) * .30 + (f2.r - .5) * .32 * smoothstep(16., 5., dist);
+      float rim = pow(1. - max(dot(n, V), 0.), 2.5); c = washes(c, ndl, sh, wob * .6); c += rim * .22 * uSunCol * mix(.4, 1., sh); }
+    else if (mat == 3.) { // lime plaster
+      dab = dabsOn(L, ln, 6.); vec4 b = noiseOn(L, ln, 9.); c *= 1. + (dab.r - .5) * .09 + (b.r - .5) * .09; c = mix(c, c * vec3(.97, .92, .85), .55 * smoothstep(.54, .66, b.g + (dab.g - .5) * .2)); wob = (dab.g - .5) * .12; c = washes(c, ndl, sh, wob); }
+    else if (mat == 4.) { // clay tiles
+      float along = abs(ln.x) > abs(ln.z) ? L.z : L.x, u = fract(along * 2.6), row = floor(L.y * 2.2 + .5 * step(.5, fract(floor(along * 2.6) * .5))), r = h12(vec2(floor(along * 2.6), row)); dab = dabsOn(L, ln, 3.); c *= mix(vec3(.86, .80, .80), vec3(1.12, 1.08, 1.0), r) * (1. + (dab.r - .5) * .2); c *= mix(.70, 1.05, smoothstep(.0, .38, .5 - abs(u - .5))) ; wob = (.5 - u) * .6; c = washes(c, ndl, sh, wob * .5); }
+    else if (mat == 5.) { // field stone
+      vec3 a = abs(ln); vec2 q = a.y > max(a.x, a.z) ? L.xz : a.x > a.z ? L.zy : L.xy; vec4 k = texture(uCell, q * vec2(.8, 1.25) / 7.5); dab = dabsOn(L, ln, 2.7); c *= mix(vec3(.80, .78, .80), vec3(1.14, 1.10, 1.02), k.g) * (1. + (dab.r - .5) * .22); c = mix(c * vec3(.60, .56, .58), c, smoothstep(.02, .12, k.r)); wob = dot(k.ba - .5, vec2(-.6, .7)) + (dab.g - .5) * .2; c = washes(c, ndl, sh, wob * .6); }
+    else if (mat == 1.) { float r = smoothstep(.02, .06, fract((L.x + L.y + L.z) * .7) - .55); c = mix(vec3(.23, .38, .50), skySoft(reflect(-V, n)), .35 + .25 * r); c *= mix(uShade, uSunCol, sh * step(0., ndl) * .6 + .3); c = mix(c, vec3(1., .80, .42) * (1. - .25 * fract(L.y)), uGlow * step(.35, h12(floor(vW.xz / 3.)))); }
+    else if (mat == 7.) { vec3 r = reflect(-V, n); float y = r.y + (dabsOn(L, ln, 1.1).r - .5) * .3; c = mix(vec3(.42, .40, .44), vec3(.93, .95, .97), smoothstep(-.12, .02, y)); c = mix(c, uSkyMid, smoothstep(.15, .5, y) * .7) * mix(uShade, uSunCol, sh * .6 + .4); c = mix(c, vec3(1.), smoothstep(.93, .97, dot(r, uSun)) * sh); }
+    else if (mat == 8.) { c = mix(washes(c, ndl, sh, 0.), vec3(1., .88, .56), max(uGlow, .25)); }
+    else if (mat == 10.) { c = washes(c, ndl * .5 + .2, sh, 0.); vec3 h = normalize(V + normalize(vec3(-.4, .8, 0.) + uSun * .3)); c = mix(c, vec3(1.), smoothstep(.90, .93, dot(n, h))); }
+    else { float m = mat == 6. ? 1.3 : mat == 9. ? 1.8 : 2.4; dab = dabsOn(mat == 9. ? L * vec3(1., .3, 1.) : L, ln, m); c *= 1. + (dab.r - .5) * (mat == 9. ? .35 : .17); wob = (dab.g - .5) * .2; c = washes(c, ndl, sh, wob); if (mat == 11.) c = mix(c, vec3(1.), .5 * smoothstep(.94, .97, dot(reflect(-V, n), uSun)) * sh); }
+    c += vC * vec3(.10, .07, .03) * smoothstep(.2, -.8, n.y); // light off the ground
+    put(c, n, id, ink, 1.);
+  }`, { defines, uniforms, side: side ?? THREE.FrontSide });
+}
+
+const CARD = /* glsl */ `
+in vec3 aCol, aMat; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK;
+void main() { float s = iA.w; vec2 q = rot(position.xz, iB.x); vec2 nq = rot(normal.xz, iB.x); vec3 o = iA.xyz + vec3(q.x, position.y, q.y) * s;
+  float g = sin(uTime * 1.1 + iA.x * .11 + iA.z * .07) + .5 * sin(uTime * 2.7 + iA.x + position.y); o.xz += vec2(.8, .5) * g * .012 * position.y * s; o += .035 * s * sin(uTime * 3.1 + position.yzx * 5. + iB.y * 20.);
+  vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y); vec2 k = rot(aCol.xy, aMat.y * TAU + .05 * g) * aCol.z * s;
+  vW = o + right * k.x + up * k.y; vN = vec3(nq.x, normal.y, nq.y); vK = vec3(aMat.x, fract(aMat.y * 7.3 + iB.y), iB.y); vC = iC; vUv = (aCol.xy * .5 + .5) * .5 + vec2(mod(aMat.x, 2.), floor(aMat.x * .5)) * .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+export function cardMaterial(shadow) {
+  if (shadow) return material(CARD, /* glsl */ `in vec2 vUv; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vUv).a < .4) discard; }`, { shadow: true, side: THREE.DoubleSide, colorWrite: false });
+  return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vN, vC, vW; flat in vec3 vK; uniform sampler2D uLeaf;
+  void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW); if (t.a < mix(.5, .28, smoothstep(20., 160., dist))) discard;
+    vec3 n = normalize(vN), V = (uCam - vW) / dist; float sh = sunShadow(vW, n) * cloudShade(vW.xz), light = dot(n, uSun) * .85 + (t.r - .5) * .85 + (vK.y - .5) * .22; bool petal = t.g > .5; vec3 c = vK.x == 2. ? vec3(.46, .60, .30) : vC;
+    if (petal) { c = vC * mix(.80, 1.16, t.r) * mix(vec3(1., .86, .94), vec3(1.02, 1.1, 1.04), vK.y); } 
+    float lit = smoothstep(-.10, .02, light) * mix(.25, 1., sh), hi = smoothstep(.42, .52, light) * sh, deep = smoothstep(-.42, -.52, light);
+    vec3 cool = petal ? c * uShade * 1.04 : c * uShade * vec3(.80, .98, .86), warm = petal ? c * uSunCol : c * uSunCol * vec3(1.10, 1.05, .92); c = mix(cool, warm, lit); c = mix(c, petal ? c * 1.08 + .05 : c * vec3(1.22, 1.16, .98) + vec3(.045, .04, 0.), hi); c *= 1. - .20 * deep;
+    float through = pow(sat(dot(-V, uSun)), 4.) * sh; c += (petal ? c * .25 : vec3(.30, .30, .02)) * through * .8;
+    put(c, n, .55 + .4 * vK.z, .42, 1.); }`, { uniforms: { uLeaf: U.uLeaf }, side: THREE.DoubleSide });
+}
+
+/** Grass and meadow flowers: a carpet that travels with the eye; every clump finds its own ground. */
+export function grassMaterial(flowers, T) {
+  return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT;
+  void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
+    float crop = m.a * 255. / 80., grow = smoothstep(${ROAD_HALF} + 1.1, ${ROAD_HALF} + 2.6, f.a + (nz.r - .5) * 3.) * smoothstep(.55, .3, m.g) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.75, .55, sl) * (crop > .5 ? .35 : 1.);
+    float s = grow * smoothstep(${T / 2}., ${(T * 0.36).toFixed(2)}, r); ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
+    vec3 p = position; float a = iG.z * 40.; vec2 xz = rot(p.xz, a); float g = sin(uTime * 1.7 + w.x * .23 + w.y * .17) + .6 * sin(uTime * 3.3 + w.x * .9); vec2 push = w - uVan.xy; float pl = length(push), fl = smoothstep(2.4, 1.1, pl);
+    vec3 o = vec3(w.x, groundAt(w), w.y); o.xz += xz * s + (vec2(.8, .5) * g * .10 + push / max(pl, .1) * fl * .5) * p.y * s; o.y += p.y * s * (1. - .65 * fl); vW = o; vT = aTip.x; vN = normalize(vec3(-f.g, 1., -f.b));
+    vec3 c = meadow(w, f.gb, m.b, (fract(iG.z * 3.1) - .5) * .12);
+    ${flowers ? /* glsl */ `if (aTip.y > .5) { float k = floor(lodN(w + 13., 47.).r * 9. + fract(iG.z * 17.) * 2.6); k = mod(k, 7.); c = k < 1. ? vec3(.97, .36, .30) : k < 2. ? vec3(1., .80, .24) : k < 3. ? vec3(.98, .96, .92) : k < 4. ? vec3(.93, .47, .68) : k < 5. ? vec3(.62, .52, .90) : k < 6. ? vec3(.99, .97, .93) : vec3(1., .62, .42); if (aTip.y > 1.5) c = vec3(.98, .74, .20); } else c *= .85;` : 'c = mix(c * vec3(.80, .88, .80), c * vec3(1.10, 1.09, 1.02) + .02, aTip.x);'} vC = c;
+    gl_Position = s < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(o, 1.); }`, /* glsl */ `in vec3 vC, vN, vW; in float vT;
+  void main() { float sh = sunShadow(vW, vN) * cloudShade(vW.xz); vec3 c = vC * mix(uShade * vec3(.95, 1.03, .95), uSunCol, sh * smoothstep(-.02, .14, dot(vN, uSun))); vec3 V = normalize(uCam - vW); c += vec3(.22, .22, .03) * pow(sat(dot(-V, uSun)), 4.) * sh * vT; put(c, vN, .02, 0., 1.); }`, { side: THREE.DoubleSide });
+}
