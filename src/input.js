@@ -1,8 +1,9 @@
 // Keyboard, any game controller, and touch: whatever was used last leads.
 import { clamp } from './util.js';
 const dead = (v, d = 0.14) => (Math.abs(v) < d ? 0 : ((Math.abs(v) - d) / (1 - d)) * Math.sign(v));
-// How far the wheel follows the stick (0 to 1 both ways): fine round the middle, with no step anywhere up to the rim.
-export const wheelFor = (m) => Math.pow(clamp(m, 0, 1), 1.3);
+// How far the wheel follows the stick (0 to 1 both ways): even the slightest push is felt. Many pads run from a fifth to the full signal in a few millimetres,
+// so the fine control also comes from time: the wheel winds towards the stick (drive.js), and a short push is a small turn.
+export const wheelFor = (m) => Math.pow(clamp(m, 0, 1), 0.85);
 export class Input {
   constructor() {
     this.keys = new Set(); this.hits = new Set(); this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; this.prev = []; this.touch = { steer: 0, gas: 0, brake: 0 }; this.look = [0, 0]; this.drag = null; this.padName = ''; this.onMode = () => {};
@@ -13,7 +14,7 @@ export class Input {
   bindLook(el) { el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || e.target === el) this.drag = [e.clientX, e.clientY, e.pointerId]; }); addEventListener('pointermove', (e) => { if (!this.drag || e.pointerId !== this.drag[2]) return; this.look[0] += (e.clientX - this.drag[0]) * 0.006; this.look[1] += (e.clientY - this.drag[1]) * 0.004; this.drag[0] = e.clientX; this.drag[1] = e.clientY; }); const up = (e) => { if (this.drag && e.pointerId === this.drag[2]) this.drag = null; }; addEventListener('pointerup', up); addEventListener('pointercancel', up); }
   rumble(k, ms = 120) { const p = this.pad; try { p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(k, 0, 1), weakMagnitude: clamp(k * 0.7, 0, 1) })?.catch?.(() => {}); } catch { /* not every pad can */ } }
   // Some pads only ever report "nothing" or "all the way". Then the stick is treated like a key, so the wheel still winds up bit by bit.
-  study(x) { const a = Math.abs(x), L = (this.log ||= { bins: Array(21).fill(0), part: 0, full: 0, was: 0 }); L.bins[Math.min(20, Math.round(a * 20))]++; if (a > 0.12 && a < 0.9) L.part++; if (a > 0.97 && L.was <= 0.97) L.full++; if (x !== L.x) { L.x = x; if (a > 0.004) { L.seen = (L.seen || 0) + 1; L.low = Math.min(L.low ?? 1, a); if (L.levels === undefined) L.levels = new Set(); if (L.levels.size < 600) L.levels.add(Math.round(x * 512)); } } if (L.seen > 60) this.gap = clamp(L.low * 0.94, 0.05, 0.35); /* some pads stay silent for the first part of the push and then jump in: begin counting where they do */ L.was = a; this.blunt = L.full >= 4 && L.part < 2; }
+  study(x) { const a = Math.abs(x), L = (this.log ||= { bins: Array(21).fill(0), part: 0, full: 0, was: 0 }); L.bins[Math.min(20, Math.round(a * 20))]++; if (a > 0.12 && a < 0.9) L.part++; if (a > 0.97 && L.was <= 0.97) L.full++; if (x !== L.x) { L.x = x; if (a > 0.004) { L.seen = (L.seen || 0) + 1; L.low = Math.min(L.low ?? 1, a); if (L.levels === undefined) L.levels = new Set(); if (L.levels.size < 600) L.levels.add(Math.round(x * 512)); } } if (L.seen > 60) this.gap = clamp(L.low * 0.94, 0.035, 0.35); /* some pads stay silent for the first part of the push and then jump in: begin counting where they do */ L.was = a; this.blunt = L.full >= 4 && L.part < 2; }
   // The last minute of stick and wheel, kept on this computer only, to see what a controller really sends.
   trace(d, t) { if (!this.raw || (this.tt || 0) > t - 0.05 && this.tt <= t) return; this.tt = t; const T = (this.tr ||= []); T.push([+t.toFixed(2), +this.raw.x.toFixed(4), +((d.wheel || 0) * 57.3).toFixed(2), +((d.rate || 0) * 57.3).toFixed(1), +d.v.toFixed(1)]); if (T.length > 1200) T.shift(); if (T.length % 60 === 0 || T.length === 1200 && (this.tn = (this.tn || 0) + 1) % 60 === 0) try { localStorage.setItem('meltemi-stick', JSON.stringify({ at: Date.now(), id: this.raw.name, map: this.pad?.mapping, gap: this.gap, blunt: this.blunt, low: this.log.low, levels: this.log.levels?.size, bins: this.log.bins, T })); } catch { /* private window */ } }
   read() {
@@ -24,7 +25,7 @@ export class Input {
     if (!now || !busy(now)) { const q = std1(good.filter(busy)); if (q) this.lead = q.index; } const pad = (this.pad = good.find((p) => p.index === this.lead) || std1(good)); this.raw = null;
     if (pad) {
       const b = (i) => pad.buttons[i]?.value || 0, on = (i) => !!pad.buttons[i]?.pressed, hit = (i) => on(i) && !this.prev[i], std = pad.mapping === 'standard';
-      const x0 = pad.axes[0] || 0, ax = dead(x0, this.gap || 0.05); let lx, ly, rt, lt; if (std) { lx = dead(pad.axes[2] || 0); ly = dead(pad.axes[3] || 0); rt = b(7); lt = b(6); } else { // DirectInput-style layouts: triggers share an axis or are plain buttons
+      const x0 = pad.axes[0] || 0, ax = dead(x0, this.gap || 0.035); let lx, ly, rt, lt; if (std) { lx = dead(pad.axes[2] || 0); ly = dead(pad.axes[3] || 0); rt = b(7); lt = b(6); } else { // DirectInput-style layouts: triggers share an axis or are plain buttons
         const a = pad.axes; lx = dead(a.length > 4 ? a[3] : a[2] || 0); ly = dead(a.length > 4 ? a[4] : a[3] || 0); rt = Math.max(b(7), 0); lt = Math.max(b(6), 0); if (a.length > 5) { const T = (v, k) => { this.rest ||= {}; if (v !== 0) this.rest[k] = 1; return this.rest[k] ? (v + 1) / 2 : 0; }; rt = Math.max(rt, T(a[5], 5)); lt = Math.max(lt, T(a[2], 2)); } }
       this.study(x0); if (Math.abs(ax) > 0.02 || rt > 0.2 || lt > 0.2 || pad.buttons.some((q) => q.pressed)) this.setMode('pad', pad);
       if (this.mode === 'pad') { const s = Math.sign(ax) * wheelFor(Math.abs(ax) * 1.05); if (s) { o.stick = !this.blunt; o.steer = -s; } else o.stick = !o.steer; this.raw = { x: x0, name: pad.id, blunt: this.blunt };
