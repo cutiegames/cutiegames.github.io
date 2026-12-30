@@ -21,7 +21,7 @@ export function buildFlora(world, scene, shadowScene) {
   for (const [name, s] of Object.entries(SPECIES)) s.forms.forEach((form, v) => {
     const list = world.plants.filter((p, i) => p[0] === name && (p[5] * 1000 | 0) % s.forms.length === v).map((p) => { const t = s.gold && (p[5] * 613) % 1 < 0.045 ? s.gold : s.tint[(p[5] * 97) % s.tint.length | 0], q = 0.94 + ((p[5] * 31) % 1) * 0.12; return [p[1], p[2], p[3], p[4], p[5] * TAU, p[5], t[0] * q, t[1] * q, t[2] * q]; });
     const tall = s.r ? 5 : 2.2, n = s.cards, k = (part) => [Math.round(n * part), s.size / Math.sqrt(part * 1.12)];
-    add(list, { near: crown(form, n, s.size, s.kind, 3 + v), mid: crown(form, ...k(0.36), s.kind, 13 + v), far: crown(form, ...k(0.12), s.kind, 23 + v), mat: card, shadowMat: cardS, shadowGeo: crown(form, ...k(0.30), s.kind, 33 + v), range: s.r ? 42 : 26, midRange: s.r ? 130 : 85, radius: tall, cut: s.r ? 1e9 : 760 });
+    add(list, { near: crown(form, n, s.size, s.kind, 3 + v), mid: crown(form, ...k(0.36), s.kind, 13 + v), far: crown(form, ...k(0.12), s.kind, 23 + v), mat: card, shadowMat: cardS, shadowGeo: crown(form, ...k(0.30), s.kind, 33 + v), range: s.near ? s.near[0] : s.r ? 42 : 26, midRange: s.near ? s.near[1] : s.r ? 130 : 85, radius: s.near ? 1 : tall, cut: s.cut || (s.r ? 1e9 : 760) });
     if (s.r) add(list, { near: wood(s, form, true, v), far: wood(s, form, false, v), range: 55, mat: solid, shadowMat: solidS, shadowGeo: wood(s, form, false, v), radius: tall, cut: 620 });
   });
   const palms = world.plants.filter((p) => p[0] === 'palm').map((p) => [p[1], p[2], p[3], p[4], p[5] * TAU, p[5], 1, 1, 1]); add(palms, { near: palm(), mat: leaf2, shadowMat: leaf2S, radius: 6 });

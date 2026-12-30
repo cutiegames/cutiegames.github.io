@@ -53,17 +53,24 @@ export function terrainMaterial(cells) {
       float st = fract(h / .34), lip = smoothstep(.0, .06, st) * smoothstep(.36, .22, st); flag *= 1. - .30 * climb * smoothstep(90., 30., dist) * smoothstep(.80, .97, st); flag = mix(flag, white, climb * lip * .75 * smoothstep(120., 40., dist)); // broad low steps
       c = mix(c, flag * (1. + (fine.r - .5) * .09 + (wide.g - .5) * .08), pv); }
     // sand below, with the wet edge the last wave left
+    float gloss = 0.;
     float lakeside = uLake > 0. ? smoothstep(75., 60., distance(p, vec2(392., -92.))) : 0., sea = lakeside > .5 ? 13.6 : 0., up = h - sea;
     float sandTop = lakeside > .5 ? .5 : 2.7, sandy = smoothstep(sandTop + .35, sandTop - .1, up + (nz.r - .5) * 1.5 + (dab.r - .5) * .7) * smoothstep(.75, .5, sl);
     float cliff = smoothstep(.62, .80, sl + (dab.r - .5) * .28 + (nz.g - .5) * .3) * (1. - pv);
     if (sandy > 0.) { vec2 q = rot(p, .35); vec4 s = texture(uDab, q / vec2(26., 15.)); vec3 sand = mix(vec3(.972, .885, .725), vec3(.955, .840, .660), smoothstep(.46, .60, s.r + (nz.r - .5) * .6)); sand = mix(sand, vec3(.99, .935, .80), .6 * smoothstep(.56, .62, s.g));
       sand *= 1. + (fine.a - .5) * .05 + (texture(uNoise, p * 1.3).a - .5) * .06 * smoothstep(25., 4., dist);
       float ripple = sin(q.y * 7. + nz.r * 26. + s.r * 4.); sand *= 1. + .035 * smoothstep(.3, .9, ripple) * smoothstep(40., 8., dist) * smoothstep(.45, .6, nz.g);
-      float reach = lakeside > .5 ? .05 : max(swash(p, uTime), max(swash(p, uTime - 1.3), swash(p, uTime - 2.6)) * .96), wet = smoothstep(.03, -.03, up - reach - .02 + (dab.r - .5) * .03); sand = mix(sand, mix(vec3(.800, .655, .490), vec3(.80, .74, .71), .5 * smoothstep(.45, .6, s.g)), wet * .85);
-      c = mix(c, sand, sandy); c *= 1. - .12 * sandy * smoothstep(.6, .9, m.r); }
+      float reach = lakeside > .5 ? .05 : max(swash(p, uTime), max(swash(p, uTime - 1.3), swash(p, uTime - 2.6)) * .96), wet = smoothstep(.03, -.03, up - reach - .02 + (dab.r - .5) * .03); sand = mix(sand, mix(vec3(.800, .655, .490), vec3(.80, .74, .71), .5 * smoothstep(.45, .6, s.g)), wet * .85); gloss = wet * sandy;
+      if (sea < 1. && dist < 60.) { // what the tide left behind: a frayed line of dark weed, shells and round pebbles
+        float tide = smoothstep(.10, .02, abs(up - .62 - (nz.g - .5) * .34 - (dab.g - .5) * .12)) * smoothstep(.50, .60, fine.r + (s.g - .5) * .5) * smoothstep(60., 25., dist); sand = mix(sand, mix(vec3(.46, .42, .27), vec3(.60, .50, .34), step(.62, fine.g)), tide * .75);
+        vec2 g = p / .62, id = floor(g); vec3 hs = h32(id + 11.); float there = step(.90 - .16 * smoothstep(.5, .1, abs(up - .6)), hs.z) * smoothstep(1.7, 1.2, up); vec2 o_ = (g - id - .25 - .5 * hs.xy) * .62; o_ = rot(o_, hs.x * 6.3) / vec2(1., .72 + .28 * hs.y); float l_ = length(o_), r_ = .034 + .046 * fract(hs.z * 57.), e_ = max(dist * uPx, .004);
+        vec3 sc = hs.x < .4 ? vec3(.99, .93, .88) : hs.x < .62 ? vec3(.96, .72, .66) : hs.x < .8 ? vec3(.62, .60, .60) : vec3(.93, .83, .62); if (hs.x < .62) sc *= 1. - .10 * step(.35, sin(atan(o_.y, o_.x + r_ * .8) * 16.)); float k_ = there * smoothstep(60., 30., dist) * smoothstep(r_ + e_, r_ - e_, l_); sand = mix(sand, sand * .72, there * smoothstep(r_ * 1.9, r_ * .9, length(o_ - vec2(.012, -.01))) * .35 * step(dist, 30.)); sand = mix(sand, sc * (1.08 - .16 * smoothstep(.5, 1., l_ / r_)), k_); }
+      sand *= mix(vec3(1.), vec3(.90, 1.03, 1.16), sat((uSunCol.r - uSunCol.b) * 1.9 - .15)); /* a low sun must not turn it to orange peel */ c = mix(c, sand, sandy); c *= 1. - .12 * sandy * smoothstep(.6, .9, m.r); }
     c *= 1. - .30 * m.r * (1. - .6 * sandy) * mix(.5, 1., smoothstep(60., 110., dist));
     vec3 lit = c * mix(uShade, uSunCol, smoothstep(-.02, .14, ndl) * sh); float ink = 0.;
     if (cliff > 0.) { vec3 r = rockPaint(vW, n, texture(uDab, vec2(p.x + p.y, vW.y) / 9.), sh, ndl); if (ln < 8.) { vec4 wl = texture(uCell, vec2(p.x + p.y, vW.y * 1.4) / 9.); vec3 ws = mix(vec3(.80, .75, .68), vec3(.90, .86, .79), wl.g); ws = mix(ws, vec3(.985, .970, .935), smoothstep(.16, .08, wl.r + (dab.r - .5) * .1)); r = mix(r, washes(ws, ndl, sh, (dab.g - .5) * .2 + (wl.b - .5) * .3), smoothstep(7.5, 6., ln)); } r = mix(r, r * vec3(.62, .60, .58), smoothstep(1.1, .3, vW.y - sea + (dab.r - .5))); lit = mix(lit, r, cliff); ink = cliff * .6; }
+    if (gloss > .01) { // wet sand is a mirror for the sky, more so the flatter one looks at it
+      vec3 V = (uCam - vW) / dist; float gz = pow(1. - max(V.y, 0.), 3.), up_ = V.y + (fine.r - .5) * .22 + (dab.g - .5) * .16; vec3 sky = mix(uSkyLow, uSkyMid, smoothstep(.02, .34, up_)); sky += uSunCol * vec3(1., .86, .62) * .55 * pow(sat(dot(normalize(vec3(-V.x, V.y + .05, -V.z)), uSun)), 24.) * sh; lit = mix(lit, sky * mix(.80, 1., sh), gloss * (.10 + .72 * gz) * smoothstep(.34, .56, dab.r * .5 + fine.g * .3 + .18)); }
     put(lamplit(lit, vW, n, dab.r - .5), n, .02 + .3 * step(.5, cliff), ink, 1.);
   }`, { uniforms: { uLake: { value: 1 }, uCellInv: { value: 1 / cells } } });
 }
