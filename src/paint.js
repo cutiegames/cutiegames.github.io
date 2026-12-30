@@ -28,8 +28,8 @@ const ROCK = /* glsl */ `
 
 export function terrainMaterial(cells) {
   return material(/* glsl */ `
-  in vec3 iPatch; in float aSkirt; out vec3 vW; out float vCell;
-  void main() { vec2 xz = iPatch.xy + position.xz * iPatch.z; float cell = iPatch.z * CELLS_INV, h = groundAt(xz); vec4 f = fieldAt(xz);
+  uniform float uCellInv; in vec3 iPatch; in float aSkirt; out vec3 vW; out float vCell;
+  void main() { vec2 xz = iPatch.xy + position.xz * iPatch.z; float cell = iPatch.z * uCellInv, h = groundAt(xz); vec4 f = fieldAt(xz);
     h -= smoothstep(${ROAD_HALF}+ .6 + cell, ${ROAD_HALF} - .6, f.a) * (.16 + cell * .16);
     vCell = cell; vW = vec3(xz.x, h - aSkirt * (1.5 + cell * 1.5), xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`, MEADOW + ROCK + /* glsl */ `
   in vec3 vW; in float vCell; uniform float uLake;
@@ -65,7 +65,7 @@ export function terrainMaterial(cells) {
     vec3 lit = c * mix(uShade, uSunCol, smoothstep(-.02, .14, ndl) * sh); float ink = 0.;
     if (cliff > 0.) { vec3 r = rockPaint(vW, n, texture(uDab, vec2(p.x + p.y, vW.y) / 9.), sh, ndl); if (ln < 8.) { vec4 wl = texture(uCell, vec2(p.x + p.y, vW.y * 1.4) / 9.); vec3 ws = mix(vec3(.80, .75, .68), vec3(.90, .86, .79), wl.g); ws = mix(ws, vec3(.985, .970, .935), smoothstep(.16, .08, wl.r + (dab.r - .5) * .1)); r = mix(r, washes(ws, ndl, sh, (dab.g - .5) * .2 + (wl.b - .5) * .3), smoothstep(7.5, 6., ln)); } r = mix(r, r * vec3(.62, .60, .58), smoothstep(1.1, .3, vW.y - sea + (dab.r - .5))); lit = mix(lit, r, cliff); ink = cliff * .6; }
     put(lamplit(lit, vW, n, dab.r - .5), n, .02 + .3 * step(.5, cliff), ink, 1.);
-  }`, { uniforms: { uLake: { value: 1 } }, defines: { CELLS_INV: (1 / cells).toFixed(8) } });
+  }`, { uniforms: { uLake: { value: 1 }, uCellInv: { value: 1 / cells } } });
 }
 
 export function roadMaterial() {
@@ -291,4 +291,12 @@ export function grassMaterial(flowers, T, afar = false) {
     ${flowers ? /* glsl */ `if (aTip.y > .5) { float k = floor(lodN(w + 13., 47.).r * 9. + fract(iG.z * 17.) * 2.6); k = mod(k, 7.); c = k < 1. ? vec3(.97, .36, .30) : k < 2. ? vec3(1., .80, .24) : k < 3. ? vec3(.98, .96, .92) : k < 4. ? vec3(.93, .47, .68) : k < 5. ? vec3(.62, .52, .90) : k < 6. ? vec3(.99, .97, .93) : vec3(1., .62, .42); if (aTip.y > 1.5) c = vec3(.98, .74, .20); } else c *= .85;` : 'c = mix(c * vec3(.80, .88, .80), c * vec3(1.10, 1.09, 1.02) + .02, aTip.x);'} vC = c;
     gl_Position = s < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(o, 1.); }`, /* glsl */ `in vec3 vC, vN, vW; in float vT;
   void main() { float sh = sunShadow(vW, vN) * cloudShade(vW); vec3 c = vC * mix(uShade * vec3(.95, 1.03, .95), uSunCol, sh * smoothstep(-.02, .14, dot(vN, uSun))); vec3 V = normalize(uCam - vW); c += vec3(.22, .22, .03) * pow(sat(dot(-V, uSun)), 4.) * sh * vT; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide });
+}
+
+/** One of every material the island uses, so that their shaders can be prepared ahead of time. The sources have to match those asked for later. */
+export function everyPaint() {
+  const both = THREE.DoubleSide, pool = (o) => solidMaterial({ inst: true, pool: 1, ...o }), critter = { critter: 1, soft: 1 };
+  return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[false, 84, false], [true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a))], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
+    solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
+    pool(critter), pool({ ...critter, shadow: true }), pool({ ...critter, graze: 1 }), pool({ ...critter, graze: 1, shadow: true }), pool({ soft: 1, side: both }), pool({ soft: 1, shadow: true }), pool({ critter: 1, side: both }), pool({ boat: 1, side: both }), ...[{ stride: 0.55 }, { stride: 0.5, graze: 1 }].flatMap((o) => [pool({ ...critter, ...o }), pool({ ...critter, ...o, shadow: true })])]];
 }

@@ -7,6 +7,7 @@ import { buildTown } from './town.js';
 import { buildLife } from './life.js';
 import { Van, PAINTS } from './van.js';
 import { Painter, NEAR, FAR } from './post.js';
+import { everyPaint } from './paint.js';
 import { Clouds } from './sky.js';
 import { setHour, HOURS } from './light.js';
 import { Drive } from './drive.js';
@@ -26,11 +27,13 @@ async function boot() {
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { $('#say').textContent = 'This browser can’t open a 3D picture (WebGL 2). Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration switched on.'; $('#bar').hidden = true; return; }
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false; renderer.setPixelRatio(1);
   const scene = new THREE.Scene(), shadowScene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(52, 1, NEAR, FAR);
+  // the graphics driver starts on every shader now and works through them while the island is being built
+  const painter = new Painter(renderer), early = new THREE.Scene(), shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); const plain = everyPaint(), round = plain.pop(), turned = shape.clone().setAttribute('normal', shape.attributes.position); for (const m of [painter.paint, painter.rays, painter.final, ...plain[0]]) early.add(new THREE.Mesh(shape, m)); for (const m of round) early.add(new THREE.Mesh(turned, m)); renderer.compile(early, cam); const clouds = new Clouds(renderer, Q.has('still')); renderer.compile(early.clear().add(...[clouds.pan, clouds.shade].map((m) => new THREE.Mesh(shape, m))), cam); renderer.getContext().flush();
   await say('Raising the island', 0.12); const world = buildWorld();
   await say('Making brushes', 0.3); const tex = (d, f, t, filt) => { const x = new THREE.DataTexture(d, N, N, f, t); x.minFilter = x.magFilter = filt; x.needsUpdate = true; return x; };
   U.uH.value = tex(world.heights, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter); const half = new Uint16Array(world.fieldT.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.fieldT[i]);
   U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer);
-  const painter = new Painter(renderer), clouds = new Clouds(renderer, Q.has('still')), ground = buildGround(world, scene);
+  const ground = buildGround(world, scene);
   await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); world.kindle(); U.uLane.value.needsUpdate = true;
   await say('Planting trees and flowers', 0.56); const flora = buildFlora(world, scene, shadowScene);
   await say('Waking the animals', 0.68); const life = buildLife(world, scene, shadowScene), van = new Van(scene, shadowScene), fx = new Fx(scene), scatters = [...flora.scatters, ...life.scatters];

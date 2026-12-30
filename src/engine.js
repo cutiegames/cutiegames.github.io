@@ -18,6 +18,9 @@ const passCam = new THREE.Camera(), passScene = new THREE.Scene(), passMesh = ne
 export function pass(fs, uniforms = {}, rest = {}) { return material(FULL_VS, fs, { uniforms, raw: true, depthTest: false, depthWrite: false, ...rest }); }
 export function draw(renderer, mat, target, layer = 0) { passMesh.material = mat; renderer.setRenderTarget(target, layer); renderer.render(passScene, passCam); }
 
+// basic shapes are made once and stretched to size: thousands of them make up the villages
+const shelf = new Map(), stock = (key, make) => { let g = shelf.get(key); if (!g) shelf.set(key, (g = make())); return g; }, nm = new THREE.Matrix3(), qv = new THREE.Vector3(), wv = new THREE.Vector3(), NONE = [0, 0, 0];
+export const clearShelf = () => shelf.clear();
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.j = []; this.h = []; this.big = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
@@ -27,18 +30,21 @@ export class Mesher {
   /** Everything added until endPart() moves together around the current origin. */
   begin(part) { this.part = part; const q = new THREE.Vector3().applyMatrix4(this.m); this.pivot = [q.x, q.y, q.z]; return this; }
   end() { this.part = 0; this.pivot = [0, 0, 0]; return this; }
-  add(geo, col, mat = 0, ink = 1, fn) {
-    const pos = geo.attributes.position, nor = geo.attributes.normal, base = this.p.length / 3, m = this.m, nm = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(), w = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) { q.fromBufferAttribute(pos, i); w.fromBufferAttribute(nor, i); const c = fn ? fn(q, w) || col : col; q.applyMatrix4(m); w.applyMatrix3(nm).normalize();
-      this.p.push(q.x, q.y, q.z); this.n.push(w.x, w.y, w.z); this.c.push(c[0], c[1], c[2]); this.a.push(mat, ink, this.part); this.v.push(...this.pivot); }
-    let to = this.i; if (this.split) { geo.computeBoundingBox(); const b = geo.boundingBox.getSize(new THREE.Vector3()), sc = Math.cbrt(Math.abs(m.determinant())); const l = Math.hypot(b.x, b.y, b.z) * sc; to = l > 3 ? this.big : l > 1.25 ? this.i : l > 0.34 ? this.j : this.h; } // small things are only drawn close by
-    if (geo.index) for (const k of geo.index.array) to.push(base + k); else for (let i = 0; i < pos.count; i++) to.push(base + i);
+  add(geo, col, mat = 0, ink = 1, fn, sx = 1, sy = 1, sz = 1) {
+    const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = P.length, base = this.p.length / 3, m = this.m, e = m.elements, k = nm.getNormalMatrix(m).elements, { p, n: no, c: co, a, v } = this, part = this.part, [v0, v1, v2] = this.pivot, even = sx === 1 && sy === 1 && sz === 1;
+    for (let i = 0; i < n; i += 3) {
+      let x = P[i] * sx, y = P[i + 1] * sy, z = P[i + 2] * sz, nx = N[i], ny = N[i + 1], nz = N[i + 2], c = col; if (!even) { nx /= sx || 1e-9; ny /= sy || 1e-9; nz /= sz || 1e-9; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; }
+      if (fn) { qv.set(x, y, z); wv.set(nx, ny, nz); c = fn(qv, wv) || col; x = qv.x; y = qv.y; z = qv.z; nx = wv.x; ny = wv.y; nz = wv.z; }
+      const a0 = k[0] * nx + k[3] * ny + k[6] * nz, a1 = k[1] * nx + k[4] * ny + k[7] * nz, a2 = k[2] * nx + k[5] * ny + k[8] * nz, l = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2) || 1;
+      p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); no.push(a0 / l, a1 / l, a2 / l); co.push(c[0], c[1], c[2]); a.push(mat, ink, part); v.push(v0, v1, v2); }
+    let to = this.i; if (this.split) { if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox, l = Math.hypot((b.max.x - b.min.x) * sx, (b.max.y - b.min.y) * sy, (b.max.z - b.min.z) * sz) * Math.cbrt(Math.abs(m.determinant())); to = l > 3 ? this.big : l > 1.25 ? this.i : l > 0.34 ? this.j : this.h; } // small things are only drawn close by
+    if (geo.index) { const q = geo.index.array; for (let i = 0; i < q.length; i++) to.push(base + q[i]); } else for (let i = 0; i < n / 3; i++) to.push(base + i);
     return this;
   }
-  at(x, y, z, geo, col, mat, ink, fn, r = [0, 0, 0]) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn); return this.pop(); }
-  box(x, y, z, w, h, d, col, mat = 0, ink = 1, r) { return this.at(x, y, z, new THREE.BoxGeometry(w, h, d), col, mat, ink, null, r); }
-  ball(x, y, z, rx, ry, rz, col, mat = 0, ink = 1, r, seg = 14, fn) { if (Mesher.low) { if (Math.max(rx, ry, rz) < 0.034) return this; seg = seg > 9 ? 7 : 5; } const g = new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0)); const n = g.attributes.normal; g.scale(rx, ry, rz); for (let i = 0; i < n.count; i++) { const v = new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)); v.normalize(); n.setXYZ(i, v.x, v.y, v.z); } return this.at(x, y, z, g, col, mat, ink, fn, r); }
-  cyl(x, y, z, r0, r1, h, col, mat = 0, ink = 1, r, seg = 10) { if (Mesher.low) seg = Math.min(seg, 6); return this.at(x, y, z, new THREE.CylinderGeometry(r1, r0, h, seg), col, mat, ink, null, r); }
+  at(x, y, z, geo, col, mat, ink, fn, r = NONE, sx, sy, sz) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn, sx, sy, sz); return this.pop(); }
+  box(x, y, z, w, h, d, col, mat = 0, ink = 1, r) { return this.at(x, y, z, stock('box', () => new THREE.BoxGeometry(1, 1, 1)), col, mat, ink, null, r, w, h, d); }
+  ball(x, y, z, rx, ry, rz, col, mat = 0, ink = 1, r, seg = 14, fn) { if (Mesher.low) { if (Math.max(rx, ry, rz) < 0.034) return this; seg = seg > 9 ? 7 : 5; } return this.at(x, y, z, stock('ball' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0))), col, mat, ink, fn, r, rx, ry, rz); }
+  cyl(x, y, z, r0, r1, h, col, mat = 0, ink = 1, r, seg = 10) { if (Mesher.low) seg = Math.min(seg, 6); return this.at(x, y, z, stock(`cyl${r1},${r0},${h},${seg}`, () => new THREE.CylinderGeometry(r1, r0, h, seg)), col, mat, ink, null, r); }
   tube(pts, r, col, mat = 0, ink = 1, seg = 6, closed = false, steps = pts.length * 4) { if (Mesher.low) { seg = Math.min(seg, 4); steps = Math.min(steps, pts.length + 2); } return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), steps, r, seg, closed), col, mat, ink); }
   torus(x, y, z, R, r, col, mat = 0, ink = 1, rr, seg = 20) { if (Mesher.low) seg = Math.min(seg, 10); return this.at(x, y, z, new THREE.TorusGeometry(R, r, 7, seg), col, mat, ink, null, rr); }
   /** A flat outline in xy, pushed out along z. */
