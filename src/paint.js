@@ -9,10 +9,10 @@ vec4 lodN(vec2 p, float m) { return textureLod(uNoise, p / m, 2.); }
 vec3 meadow(vec2 p, vec2 slope, float lush, float rough) {
   vec4 big = lodN(p, 170.), mid = lodN(p + 40., 58.);
   float face = dot(normalize(vec3(-slope.x, 1., -slope.y)), normalize(vec3(-.55, .8, -.3))) - .8, t = face * 1.1 + (big.g - .5) * .55 + (mid.r - .5) * .3 + rough;
-  vec3 c = mix(vec3(.500, .635, .385), vec3(.655, .735, .400), smoothstep(-.11, -.05, t));
-  c = mix(c, vec3(.775, .785, .440), smoothstep(.02, .07, t)); c = mix(c, vec3(.875, .820, .520), smoothstep(.14, .20, t));
-  c = mix(c, c * vec3(.88, .95, .88), smoothstep(.55, .59, mid.g + rough)); c = mix(c, vec3(.845, .770, .545), .5 * smoothstep(.62, .67, big.r + rough));
-  return mix(c, mix(vec3(.395, .520, .330), vec3(.560, .600, .360), smoothstep(.48, .54, mid.g + rough)), lush * .75);
+  vec3 c = mix(vec3(.405, .610, .285), vec3(.560, .735, .325), smoothstep(-.12, -.03, t));
+  c = mix(c, vec3(.680, .800, .370), smoothstep(.02, .09, t)); c = mix(c, vec3(.850, .820, .470), smoothstep(.15, .23, t) * .85);
+  vec4 sm = lodN(p + 9., 13.); c = mix(c, c * vec3(.74, .88, .92), .75 * smoothstep(.53, .60, mid.g * .6 + sm.r * .4 + rough)); c = mix(c, c * vec3(1.14, 1.06, .92), .6 * smoothstep(.47, .40, mid.g * .6 + sm.r * .4 + rough)); c = mix(c, vec3(.845, .790, .500), .5 * smoothstep(.62, .68, big.r + rough));
+  return mix(c, mix(vec3(.300, .500, .280), vec3(.470, .600, .290), smoothstep(.48, .54, mid.g + rough)), lush * .75);
 }`;
 
 const ROCK = /* glsl */ `
@@ -274,6 +274,17 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
     else if (mat == 5.) { // field stone
       vec3 a = abs(ln); vec2 q = a.y > max(a.x, a.z) ? L.xz : a.x > a.z ? L.zy : L.xy; vec4 k = texture(uCell, q * vec2(.8, 1.25) / 7.5); dab = dabsOn(L, ln, 2.7); c *= mix(vec3(.80, .78, .80), vec3(1.14, 1.10, 1.02), k.g) * (1. + (dab.r - .5) * .22); c = mix(c * vec3(.60, .56, .58), c, smoothstep(.02, .12, k.r)); wob = dot(k.ba - .5, vec2(-.6, .7)) + (dab.g - .5) * .2; c = washes(c, ndl, sh, wob * .6); }
     else if (mat == 12.) { dab = dabsOn(L * 3., ln, 7.); vec3 q = vW * 1.7 + vSeed * 90.; c = rockPaint(q, n, dab, sh, ndl) * mix(vec3(1.), vC * 1.3, .45); float wet = smoothstep(1.3, .35, vW.y + (dab.r - .5) * .9) * smoothstep(3., -1., fieldAt(vW.xz).r); c = mix(c, c * vec3(.55, .56, .58), wet); }
+    else if (mat == 15.) { // bark: long strokes run up the wood, a little moss at the foot and along the top of the limbs
+      vec2 q = L.xz * vec2(1., 1.) + vec2(L.y * .10, -L.y * .12); float br = smoothstep(.35, .65, texture(uNoise, vec2(L.y / 9., (q.x + q.y) / 7.)).r), ridge = mix(texture(uNoise, q / 1.7).r, texture(uNoise, q / 1.4 + .3).r, br), fine2 = texture(uNoise, q / .5 + L.y * .05).g, near = smoothstep(40., 10., dist); dab = dabsOn(L * vec3(1., .3, 1.), ln, 2.2);
+      c *= mix(.66, 1.22, smoothstep(.32, .68, ridge + (fine2 - .5) * .4 * near)) * (1. + (dab.r - .5) * .16); c = mix(c, c * vec3(.42, .38, .40), smoothstep(.40, .30, ridge) * .6 * near); float moss = smoothstep(.75, .05, L.y + (ridge - .5) * 1.4 - vSeed * 7.) * .7 + smoothstep(.45, .95, n.y) * .35; c = mix(c, vec3(.40, .52, .24) * (.8 + .4 * fine2), sat(moss) * .8);
+      float light = smoothstep(-.10, .62, ndl + (ridge - .5) * .5 * near) * sh; c = mix(c * uShade * mix(.84, 1.14, smoothstep(-.7, .8, n.y * .6 - n.x * .5 + n.z * .3)), c * uSunCol * 1.06, light); }
+    else if (mat == 16.) { // boulders: warm planes in the light, teal ones in the shade, cracks, layers and cushions of moss
+      dab = dabsOn(L * 1.6, ln, 3.); vec4 f2 = dabsOn(L, ln, .75), wide = noiseOn(L, ln, 5.), k = texture(uCell, (abs(ln.y) > .6 ? L.xz : vec2(L.x + L.z, L.y * 1.25)) / 7.); float near = smoothstep(60., 14., dist), worn = vC.r, sea = smoothstep(9., 3., vW.y) * smoothstep(3.2, 1.6, vW.y + (wide.r - .5) * 3.);
+      vec3 cr = normalize(n + (vec3(k.b, k.a, f2.r) - .5) * .55 * near); float tone = sat(h11(vSeed * 91.) * .5 + (k.g - .5) * .5 + (dab.r - .5) * .7 + (wide.r - .5) * .6 + .28); c = mix(vec3(.655, .665, .665), vec3(.845, .800, .700), tone); c = mix(c, c * vec3(1.10, .96, .78), smoothstep(.35, .6, fract(vSeed * 5.3)) * .7); c *= 1. + (dab.g - .5) * .26 + (f2.g - .5) * .20 * near;
+      float seam = smoothstep(.80, .87, vC.g) * smoothstep(.98, .91, vC.g) * smoothstep(.7, .3, n.y); c *= 1. - .30 * seam * near; float crack = smoothstep(.085, .015, k.r + (f2.r - .5) * .06) * smoothstep(.40, .56, wide.g); c = mix(c, c * vec3(.46, .45, .52), crack * .75 * near); c = mix(c, vec3(.93, .87, .74), worn * smoothstep(-.3, .5, n.y) * .55 * smoothstep(.3, .6, dab.g));
+      float edge = (wide.r - .5) * 1.0 + (dab.r - .5) * .42 + (f2.r - .5) * .25, foot = vW.y - fieldAt(vW.xz).r, look = n.y + edge * .75 + .30 * smoothstep(.5, 0., foot) - .2 * worn, moss = smoothstep(.84, .90, look) * (1. - sea) * step(.25, fract(vSeed * 3.7) + .1), damp = smoothstep(.74, .84, look) * (1. - moss);
+      vec3 green = mix(vec3(.30, .50, .20), vec3(.55, .72, .30), sat(.5 + (dab.r - .5) * 1.1 + (f2.g - .5) * .9)); c *= mix(vec3(1.), vec3(.80, .84, .78), damp * (1. - sea)); c = mix(c, green, moss); c = mix(c, c * vec3(.55, .56, .58), smoothstep(1.3, .35, vW.y + (dab.r - .5) * .9) * smoothstep(3., -1., fieldAt(vW.xz).r));
+      float d = dot(cr, uSun), light = smoothstep(.02, .30, d + (dab.r - .5) * .22) * sh, up = n.y * .5 + .5; vec3 lit = c * uSunCol * mix(.80, 1.12, smoothstep(.08, .9, d)), shade = c * uShade * vec3(.86, .98, .98) * mix(.70, 1.06, up * up) + c * vec3(.10, .08, .03) * (1. - up); c = mix(shade, lit, light) * mix(.70, 1., smoothstep(-.02, .45, foot + (dab.g - .5) * .2)); ink = .35; }
     else if (mat == 1.) { float r = smoothstep(.02, .06, fract((L.x + L.y + L.z) * .7) - .55); c = mix(vec3(.23, .38, .50), skySoft(reflect(-V, n)), .35 + .25 * r); c *= mix(uShade, uSunCol, sh * step(0., ndl) * .6 + .3); c = mix(c, vec3(1., .80, .42) * (1. - .25 * fract(L.y)), uGlow * step(.35, h12(floor(vW.xz / 3.)))); }
     else if (mat == 7.) { vec3 r = reflect(-V, n); float y = r.y + (dabsOn(L, ln, 1.1).r - .5) * .3; c = mix(vec3(.42, .40, .44), vec3(.93, .95, .97), smoothstep(-.12, .02, y)); c = mix(c, uSkyMid, smoothstep(.15, .5, y) * .7) * mix(uShade, uSunCol, sh * .6 + .4); c = mix(c, vec3(1.), smoothstep(.93, .97, dot(r, uSun)) * sh); }
     else if (mat == 8.) { c = mix(washes(c, ndl, sh, 0.), vC.b < .05 ? vC * 1.06 : vC.r > vC.g * 2. ? vec3(1., .30, .20) : vec3(1., .88, .56), max(uGlow, .25)); }
@@ -287,22 +298,30 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
 }
 
 const CARD = /* glsl */ `
-in vec3 aCol, aMat; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK;
-void main() { float s = iA.w; vec2 q = rot(position.xz, iB.x); vec2 nq = rot(normal.xz, iB.x); vec3 o = iA.xyz + vec3(q.x, position.y, q.y) * s;
-  float g = sin(uTime * 1.1 + iA.x * .11 + iA.z * .07) + .5 * sin(uTime * 2.7 + iA.x + position.y); o.xz += vec2(.8, .5) * g * .012 * position.y * s; o += .035 * s * sin(uTime * 3.1 + position.yzx * 5. + iB.y * 20.);
-  vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y); vec2 k = rot(aCol.xy, aMat.y * TAU + .05 * g) * aCol.z * s;
-  vW = o + right * k.x + up * k.y; vN = vec3(nq.x, normal.y, nq.y); vK = vec3(aMat.x, fract(aMat.y * 7.3 + iB.y), iB.y); vC = iC; vUv = (aCol.xy * .5 + .5) * .5 + vec2(mod(aMat.x, 2.), floor(aMat.x * .5)) * .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+in vec3 aCol, aMat; in vec4 aCrown; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK; out vec4 vG;
+void main() { float s = iA.w, kind = floor(aMat.x), high = fract(aMat.x) * 8., wide = aCrown.w; vec2 q = rot(position.xz, iB.x), nq = rot(normal.xz, iB.x), mid = rot(aCrown.xz, iB.x); vec3 o = iA.xyz + vec3(q.x, position.y, q.y) * s; vN = vec3(nq.x, normal.y, nq.y);
+  float sd = fract(aMat.y * 7.3 + iB.y); vec2 wind = windAt(o.xz), toss = vec2(sin(uTime * 2.3 + sd * 41.), cos(uTime * 1.9 + sd * 67.)); float bend = position.y * s; o.xz += (windAt(iA.xz) + vec2(sin(uTime * .9 + iA.x), cos(uTime * .7 + iA.z)) * .06) * bend * bend * .0050 + wind * .10 + toss * (.010 + .030 * length(wind)); o.y -= dot(wind, vN.xz) * .08 - toss.x * .010;
+  vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y); vec2 k = rot(aCol.xy, aMat.y * TAU + toss.y * (.04 + .12 * length(wind))) * aCol.z * s;
+#ifndef SHADOW
+  k *= smoothstep(.4, 1.5, distance(uCam, o)); // leaves against the lens draw in
+#endif
+  vec3 out1 = right * k.x + up * k.y; vW = o + out1;
+  // how much of its own crown the sun has to get through to reach this spray
+  vec3 r = vec3(q.x - mid.x, position.y - aCrown.y, q.y - mid.y) / vec3(wide, high, wide), d = uSun / vec3(wide, high, wide); float a = dot(d, d), b = dot(r, d), e = b * b - a * (dot(r, r) - .92), thick = e > 0. ? max(0., (sqrt(e) - b) / a) : 0.;
+  vG = vec4(smoothstep(-.34, .90, dot(normalize(vN + out1 / max(aCol.z * s, .01) * .30), uSun)) * exp(-thick * .75 / wide), aMat.z, 1. - abs(dot(vN, normalize(uCam - o))), wide * s * 1.1);
+  vK = vec3(kind, sd, iB.y); vC = iC; vUv = (aCol.xy * .5 + .5) * .5 + vec2(mod(kind, 2.), floor(kind * .5)) * .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 export function cardMaterial(shadow) {
-  if (shadow) return material(CARD, /* glsl */ `in vec2 vUv; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vUv).a < .4) discard; }`, { shadow: true, side: THREE.DoubleSide, colorWrite: false });
-  return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vN, vC, vW; flat in vec3 vK; uniform sampler2D uLeaf;
-  void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW); if (t.a < mix(.5, .28, smoothstep(20., 160., dist)) || hides(vW, t.r - .5)) discard;
-    vec3 n = normalize(vN), V = (uCam - vW) / dist; float sh = sunShadow(vW, n) * cloudShade(vW), light = dot(n, uSun) * .85 + (t.r - .5) * .85 + (vK.y - .5) * .22 + (texture(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34.).b - .5) * 1.6; bool petal = t.g > .5; vec3 c = vK.x == 2. ? vec3(.46, .60, .30) : vC;
-    if (petal) { c = vC * mix(.80, 1.16, t.r) * mix(vec3(1., .86, .94), vec3(1.02, 1.1, 1.04), vK.y); } 
-    float near = petal ? 0. : smoothstep(38., 7., dist); if (near > 0.) c *= mix(vec3(1.), mix(vec3(.72, .82, .92), vec3(1.24, 1.17, .98), smoothstep(.22, .92, t.r + (vK.y - .5) * .3)) * (1. + .30 * t.b), near); // close by every leaf has a green of its own
-    float lit = smoothstep(-.10, .02, light) * mix(.25, 1., sh), hi = smoothstep(.42, .52, light) * sh, deep = smoothstep(-.42, -.52, light);
-    vec3 cool = petal ? c * uShade * 1.04 : c * uShade * vec3(.80, .98, .86), warm = petal ? c * uSunCol : c * uSunCol * vec3(1.10, 1.05, .92); c = mix(cool, warm, lit); c = mix(c, petal ? c * 1.08 + .05 : c * vec3(1.22, 1.16, .98) + vec3(.045, .04, 0.), hi); c *= 1. - .20 * deep; if (petal) c -= max(min(c.r, min(c.g, c.b)) - .74, 0.) * vec3(.72, .70, .52) * (1.45 - t.r); // white blossoms keep their petals in full sun
-    float through = pow(sat(dot(-V, uSun)), 4.) * sh; c += (petal ? c * .25 : vec3(.30, .30, .02)) * through * .8;
-    put(lamplit(c, vW, n, 0.), n, .55 + .4 * vK.z, .42, 1.); }`, { uniforms: { uLeaf: U.uLeaf }, side: THREE.DoubleSide });
+  if (shadow) return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vW; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vUv).a < .4) discard; vec2 q = vW.xz - uSun.xz / max(uSun.y, .2) * vW.y; if (texture(uNoise, q / 5.5).r + (texture(uDab, q / 2.6).g - .5) * .5 > .67) discard; /* holes line up with the sun, so flecks of light come through */ }`, { shadow: true, side: THREE.DoubleSide, colorWrite: false });
+  return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vN, vC, vW; flat in vec3 vK; in vec4 vG; uniform sampler2D uLeaf;
+  void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW), far = smoothstep(25., 110., dist); if (t.a < mix(.5, .26, smoothstep(20., 160., dist)) || hides(vW, t.r - .5)) discard;
+    vec3 n = normalize(vN), V = (uCam - vW) / dist; bool petal = vK.x == 2. && t.g > mix(.5, .34 + .42 * vK.y, far); float sh = sunShadow(vW + uSun * vG.w, n) * cloudShade(vW), lit = sat(vG.x) * sh, leaf = (t.r - .5) * mix(.45, 1.35, smoothstep(.1, .75, lit)) * (1. - far * .55), broad = texture(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34.).b - .5;
+    float light = sat(lit * 1.02 + leaf * .62 + broad * .5 * (.3 + lit)); vec3 c = vK.x == 2. ? vec3(.36, .56, .26) : vC; c *= mix(.80, 1., vG.y) * (.95 + .12 * vK.y);
+    if (petal) { c = vC * mix(.70, 1.16, t.r) * mix(vec3(1., .88, .95), vec3(1.02, 1.08, 1.03), vK.y); c *= 1. - .10 * step(.72, vK.y); vec3 cool = c * uShade * mix(.80, 1.10, vG.y) * (.90 + .2 * n.y); c = mix(cool, c * uSunCol, smoothstep(.05, .55, light)); c = mix(c, c * 1.06 + .04, smoothstep(.6, 1., light)); c -= max(min(c.r, min(c.g, c.b)) - .74, 0.) * vec3(.72, .70, .52) * (1.45 - t.r); }
+    else { float gold = smoothstep(1.02, 1.22, vC.r / max(vC.g, .01)); // golden leaves stay warm in the shade, green ones cool toward teal
+      vec3 deep = c * uShade * mix(vec3(.74, .92, .80), vec3(1.05, .92, .62), gold) * (.80 + .42 * (n.y * .5 + .5)) * (1. + (t.r - .5) * mix(1.15, .5, far)) * (.90 + .24 * vK.y), body = c * mix(uShade * vec3(1.12, 1.18, .92), uSunCol, .62), warm = c * uSunCol * mix(vec3(1.50, 1.24, .92), vec3(1.16, 1.22, 1.15), gold) + vec3(.02, .03, 0.);
+      c = mix(deep * mix(.80, 1.12, vG.y), body, smoothstep(.0, .42, light + (vG.y - .7) * .2 + (t.r - .5) * .12 * (1. - far))); c = mix(c, warm, smoothstep(.40, .98, light) * (.80 + .4 * (t.b - .5))); }
+    float glow = pow(sat(dot(-V, uSun)), 3.) * sh; c += (petal ? c * .22 : vC * vec3(.95, .80, .16)) * glow * (.12 + .88 * vG.z * vG.z) * (.5 + t.r) * uSunCol; // the thin rim lets the sun through
+    put(lamplit(c, vW, n, 0.), n, .55 + .4 * vK.z, .10, 1.); }`, { uniforms: { uLeaf: U.uLeaf }, side: THREE.DoubleSide });
 }
 
 /** Grass and meadow flowers: a carpet that travels with the eye; every clump finds its own ground. */
@@ -310,7 +329,7 @@ export function grassMaterial(flowers, T, afar = false) {
   return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT;
   void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
     float crop = m.a * 255. / 80., grow = smoothstep(${ROAD_HALF} + 1.1, ${ROAD_HALF} + 2.6, f.a + (nz.r - .5) * 3.) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(w)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.75, .55, sl) * (crop > .5 ? .35 : 1.);
-    float s = grow * smoothstep(${T / 2}., ${(T * (afar ? 0.30 : 0.36)).toFixed(2)}, r)${afar ? ' * smoothstep(23., 39., r) * mix(1.35, 2.1, smoothstep(40., 100., r))' : ''}; ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
+    float s = grow * smoothstep(${T / 2}., ${(T * (afar ? 0.30 : 0.36)).toFixed(2)}, r)${afar ? ' * smoothstep(' + (flowers ? '23., 39.' : '48., 70.') + ', r) * mix(1.35, 2.1, smoothstep(40., 100., r))' : ''}; ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
     vec3 p = position; float a = iG.z * 40.; vec2 xz = rot(p.xz, a); float g = sin(uTime * 1.7 + w.x * .23 + w.y * .17) + .6 * sin(uTime * 3.3 + w.x * .9); vec2 push = w - uVan.xy; float pl = length(push), fl = smoothstep(2.4, 1.1, pl);
     vec3 o = vec3(w.x, groundAt(w), w.y); o.xz += xz * s + (vec2(.8, .5) * g * .10 + push / max(pl, .1) * fl * .5) * p.y * s; o.y += p.y * s * (1. - .65 * fl); vW = o; vT = aTip.x; vN = normalize(vec3(-f.g, 1., -f.b));
     vec3 c = meadow(w, f.gb, m.b, (fract(iG.z * 3.1) - .5) * .12);
@@ -318,11 +337,30 @@ export function grassMaterial(flowers, T, afar = false) {
     gl_Position = s < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(o, 1.); }`, /* glsl */ `in vec3 vC, vN, vW; in float vT;
   void main() { float sh = sunShadow(vW, vN) * cloudShade(vW); vec3 c = vC * mix(uShade * vec3(.95, 1.03, .95), uSunCol, sh * smoothstep(-.02, .14, dot(vN, uSun))); vec3 V = normalize(uCam - vW); c += vec3(.22, .22, .03) * pow(sat(dot(-V, uSun)), 4.) * sh * vT; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide });
 }
+/** kind 0: blades close by, 1: broader ones further off. The carpet slides along ahead of the eye; every tuft keeps its own spot on the ground. */
+export function bladeMaterial(T, inner, outer, thick, tall) {
+  return material(MEADOW + /* glsl */ `in vec4 aBlade; in vec4 iG; uniform vec2 uMid; uniform float uThin; out vec3 vRoot, vTip, vN, vW; out vec2 vT;
+  void main() { gl_Position = vec4(2., 2., 2., 1.); vRoot = vTip = vW = vec3(0.); vN = vec3(0., 1., 0.); vT = vec2(0.);
+    vec2 mid = iG.xy + floor((uMid - iG.xy) / ${T}. + .5) * ${T}., at = mid + rot(aBlade.xy, iG.z); float seed = fract(iG.w + aBlade.w * 7.31), away = distance(uCam.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.y)) / ${(T / 2).toFixed(1)}; if (border > 1.) return;
+    float size = smoothstep(1., .84, border) * smoothstep(${(inner * 0.72).toFixed(1)}, ${inner.toFixed(1)} + .01, away + seed * 3.) * (1. - smoothstep(${(outer * 0.76).toFixed(1)}, ${outer.toFixed(1)}, away + seed * 5.)); if (size < .03) return;
+    vec4 f = fieldAt(at), m = maskAt(at); float h = f.r, sl = length(f.gb); vec4 nz = lodN(at, 34.), tuft = lodN(at + 70., 19.); float crop = m.a * 255. / 80.;
+    size *= smoothstep(${ROAD_HALF} + .9, ${ROAD_HALF} + 2.4, f.a + (nz.r - .5) * 3. + (seed - .5) * .8) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(at)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.78, .56, sl) * (crop > .5 ? .35 : 1.) * mix(1., .72, m.b); size *= smoothstep(.35, 1.5, distance(uCam, vec3(at.x, h + .2, at.y))); if (size < .05) return;
+    float up = position.y, tallness = (.42 + 1.1 * smoothstep(.30, .72, tuft.g)) * smoothstep(${ROAD_HALF} + .5, ${ROAD_HALF} + 7., f.a) + .22, high = ${tall.toFixed(2)} * tallness * (.70 + .6 * seed) * size; vec3 base = vec3(at.x, groundAt(at) - .03, at.y);
+    // long slow gusts roll across the field, and every blade trembles on its own
+    vec2 wind = windAt(at), push = wind + vec2(sin(uTime * 2.3 + at.x * 1.3 + seed * 6.), cos(uTime * 2. + at.y * 1.5 + seed * 5.)) * (.05 + .08 * length(wind)); float gust = sat(length(wind) * 1.5 - .15);
+    // the van lays it flat and its wake of air combs it, a step parts it
+    vec2 off = at - uVan.xy; float s0 = dot(off, vec2(uBeam.w, -uBeam.z)), f0 = dot(off, uBeam.zw), under = smoothstep(1.5, .9, abs(s0)) * smoothstep(2.9, 2.3, abs(f0)), near = smoothstep(3.4, 1.1, length(off)); push += normalize(off + 1e-3) * near * .9; float sp = min(abs(uVan.z) / 22., 1.6); push -= uBeam.zw * sign(uVan.z) * sp * smoothstep(5., 1.2, abs(s0)) * smoothstep(-14., -2., f0) * smoothstep(3., 0., f0) * (.8 + .5 * sin(uTime * 17. + at.x * 3. + at.y * 2.)); high *= 1. - .75 * under;
+    float turn = aBlade.z + iG.z; vec3 side = vec3(cos(turn), 0., sin(turn)), front = vec3(-side.z, 0., side.x); push += front.xz * (.14 + .34 * fract(seed * 5.7)); float bent = length(push); push *= min(1., 1.2 / max(bent, .01)); bent = min(bent, 1.2);
+    float width = ${thick.toFixed(4)} * uThin * (.75 + .5 * fract(seed * 3.3)) * (1. - pow(up, 1.6)) * smoothstep(0., .5, size); vec3 p = base + side * position.x * width + vec3(push.x, 0., push.y) * up * up * high + vec3(0., up * high * (1. - .36 * bent * bent * up), 0.);
+    vec3 c = meadow(at, f.gb, m.b, (fract(iG.w * 3.1) - .5) * .10); vRoot = c * vec3(.80, .90, .78); vTip = mix(c * vec3(1.14, 1.13, .92), vec3(.72, .86, .36), .34 + .30 * (seed - .5)); vTip = mix(vTip, vec3(.90, .96, .50), sat(gust * .55 + bent * .08) * (.55 + .45 * seed) * (1. - m.b * .6)); // bent blades show their pale side: that is what makes a gust visible
+    vW = p; vN = normalize(vec3(-f.g, 1., -f.b)); vT = vec2(up, smoothstep(14., ${outer > 40 ? '60' : '34'}., away)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `in vec3 vRoot, vTip, vN, vW; in vec2 vT;
+  void main() { float up = sat(vT.x), sh = sunShadow(vec3(vW.x, vW.y - up * .2, vW.z), vN) * cloudShade(vW) * smoothstep(-.02, .14, dot(vN, uSun)); vec3 c = mix(vRoot, vTip, smoothstep(.05, .95, up) * (1. - vT.y * .45)), V = normalize(uCam - vW); c *= mix(uShade * vec3(.90, 1.04, .92), uSunCol, sh); c += vec3(.24, .27, .03) * pow(sat(dot(-V, uSun)), 3.) * up * sh * uSunCol; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide, uniforms: { uMid: { value: new THREE.Vector2() }, uThin: { value: 1 } } });
+}
 
 /** One of every material the island uses, so that their shaders can be prepared ahead of time. The sources have to match those asked for later. */
 export function everyPaint() {
   const both = THREE.DoubleSide, pool = (o) => solidMaterial({ inst: true, pool: 1, ...o }), critter = { critter: 1, soft: 1 };
-  return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[false, 84, false], [true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a))], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
+  return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a)), bladeMaterial(46, 0, 27, 0.022, 0.52), bladeMaterial(128, 19, 74, 0.062, 0.56)], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
     solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ hero: 1 }), solidMaterial({ hero: 1, shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
     pool(critter), pool({ ...critter, shadow: true }), pool({ ...critter, graze: 1 }), pool({ ...critter, graze: 1, shadow: true }), pool({ soft: 1, side: both }), pool({ soft: 1, shadow: true }), pool({ critter: 1, side: both }), pool({ boat: 1, side: both }), ...[{ stride: 0.55 }, { stride: 0.5, graze: 1 }].flatMap((o) => [pool({ ...critter, ...o }), pool({ ...critter, ...o, shadow: true })])]];
 }

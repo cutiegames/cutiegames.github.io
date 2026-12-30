@@ -69,23 +69,23 @@ export class Pool {
 /** Many copies of one thing. Every frame the ones in view are gathered into a near and a far buffer, and those near the van into a shadow buffer. */
 export class Scatter {
   /** items: [x, y, z, scale, rotation, seed, r, g, b] */
-  constructor(scene, shadowScene, items, { near, far, mat, farMat, shadowMat, range = 60, cut = 1e9, radius = 4, shadowGeo, pool }) {
+  constructor(scene, shadowScene, items, { near, mid, far, mat, farMat, shadowMat, range = 60, midRange = 0, cut = 1e9, radius = 4, shadowGeo, pool }) {
     this.n = items.length; this.d = new Float32Array(this.n * 9); items.forEach((it, i) => this.d.set(it, i * 9));
-    this.range = range; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool;
+    this.range = range; this.midRange = midRange; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool;
     const mk = (geo, m, where) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
       let buf = null, base = 0; if (pool) { base = pool.take(this.n); g.setAttribute('iI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.n }, (_, i) => base + i), 1)); } else {
         buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6)); }
       g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
-    this.near = mk(near, mat, scene); this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
+    this.near = mk(near, mat, scene); this.mid = mid ? mk(mid, mat, scene) : null; this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
   update(cam, planes, focus, sr, reach = 1) {
-    const d = this.d, R = this.range * this.range * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); let grow = 1; for (const l of this.lists) l.n = 0;
+    const d = this.d, R = this.range * this.range * reach * reach, B = this.midRange * this.midRange * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); let grow = 1; for (const l of this.lists) l.n = 0;
     const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; };
     for (let i = 0, o = 0; i < this.n; i++, o += 9) {
       const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue; grow = q > C * 0.64 ? 1 - ((Math.sqrt(q / C) - 0.8) / 0.2) ** 2 : 1; // far things grow in slowly instead of appearing
       if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o);
       let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
-      if (on) put(q < R * (0.75 + 0.5 * (d[o + 5] % 1)) || !this.far ? this.near : this.far, o);
+      if (on) { const e = 0.75 + 0.5 * (d[o + 5] % 1); put(q < R * e || !this.far ? this.near : this.mid && q < B * e ? this.mid : this.far, o); }
     }
     for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (pl) { if (l.n) pl.tex.needsUpdate = true; } else if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
   }

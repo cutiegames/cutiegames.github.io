@@ -47,18 +47,22 @@ export function bakeTextures(renderer) {
   U.uLeaf.value = leaves();
 }
 
-// Four sprays of foliage, drawn by hand (almost): broad leaves, thin leaves, blossoms, needles. r: tone, g: petal, b: midrib, a: cover
+// Four sprays of foliage, drawn by hand (almost): broad leaves, thin leaves, blossoms, needles. r: tone, g: petal, b: a number for every leaf, a: cover. After Anime Meadow (MIT)
 function leaves() {
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d'), R = rng(5);
-  const put = (cx, cy, kind) => { g.save(); g.beginPath(); g.rect(cx, cy, S, S); g.clip(); g.translate(cx + S / 2, cy + S / 2);
-    const n = [95, 150, 120, 210][kind];
-    for (let i = 0; i < n; i++) { const t = i / n, a = R() * TAU, r = Math.sqrt(1 - t * 0.93) * S * 0.39 * (0.35 + 0.65 * R()), tone = Math.round(60 + 170 * (0.25 * t + 0.75 * R())); g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(a + (R() - 0.5) * 2.2);
-      if (kind === 2 && t > 0.42 && R() < 0.8) { const q = S * (0.027 + R() * 0.016); g.fillStyle = `rgb(${tone},255,0)`; for (let k = 0; k < 5; k++) { g.rotate(TAU / 5); g.beginPath(); g.ellipse(q * 0.8, 0, q * 0.85, q * 0.6, 0, 0, TAU); g.fill(); } g.fillStyle = 'rgb(255,120,0)'; g.beginPath(); g.arc(0, 0, q * 0.4, 0, TAU); g.fill(); }
-      else { const [l, w] = [[0.075, 0.036], [0.085, 0.015], [0.065, 0.026], [0.1, 0.008]][kind], q = S * (0.8 + R() * 0.5); g.fillStyle = `rgb(${tone},0,0)`; g.beginPath(); g.moveTo(-l * q, 0); g.quadraticCurveTo(-l * q * 0.2, -w * q * 1.5, l * q, 0); g.quadraticCurveTo(-l * q * 0.2, w * q * 1.5, -l * q, 0); g.fill(); if (kind === 0 || kind === 2) { g.strokeStyle = `rgb(${tone},0,220)`; g.lineWidth = w * q * 0.13; g.beginPath(); g.moveTo(-l * q, 0); g.lineTo(l * q * 0.75, 0); g.stroke(); } }
-      g.restore(); } g.restore(); };
+  // twigs that stick out all round, each with pairs of leaves; inside, leaves laid like tiles that all hang much the same way. Every leaf has a light and a dark half
+  const leaf = (x, y, a, l, w, tone, b) => { g.save(); g.translate(x, y); g.rotate(a); for (const k of [-1, 1]) { const v = Math.round(Math.max(0, Math.min(1, tone + k * 0.07)) * 255); g.fillStyle = `rgb(${v},0,${b})`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.30, k * w * 1.25, l, 0); g.lineTo(0, -k * 0.6); g.fill(); } g.restore(); };
+  const put = (cx, cy, kind) => { g.save(); g.beginPath(); g.rect(cx + 1, cy + 1, S - 2, S - 2); g.clip(); g.translate(cx + S / 2, cy + S / 2); const U = S / 2, [L, W, body, twigs] = [[0.15, 0.052, 300, 25], [0.15, 0.024, 300, 28], [0.11, 0.04, 190, 20], [0.20, 0.0085, 520, 40]][kind], hang = R() * TAU, G = () => R() + R() + R() - 1.5;
+    const edge = (a) => 0.70 + 0.05 * Math.cos(3 * a + kind) + 0.045 * Math.cos(5 * a + 1 + kind * 2);
+    for (let i = 0; i < twigs; i++) { const a = ((i + (R() - 0.5) * 0.6) / twigs) * TAU, tip = Math.min(0.83, edge(a) * (0.96 + R() * 0.2)), root = tip - 0.3, lean = a + (R() - 0.5) * 0.7, x0 = Math.cos(a) * root, y0 = Math.sin(a) * root, x1 = x0 + Math.cos(lean) * 0.3, y1 = y0 + Math.sin(lean) * 0.3, tone = 0.46 + R() * 0.28, b = R() * 255 | 0; g.strokeStyle = `rgb(70,0,${b})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x0 * U, y0 * U); g.lineTo(x1 * U, y1 * U); g.stroke();
+      for (const [t, k] of [[0.1, -1], [0.16, 1], [0.44, -1], [0.52, 1], [0.8, -1], [0.86, 1], [1, 0]]) leaf((x0 + (x1 - x0) * t) * U, (y0 + (y1 - y0) * t) * U, lean + k * (0.65 + R() * 0.4), L * U * (0.8 + R() * 0.3), W * U * (0.85 + R() * 0.3), tone + (R() - 0.5) * 0.2, b); }
+    const list = []; for (let i = 0; i < body; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / body) * 0.95 * edge(a) * 0.93; list.push([Math.cos(a) * r + (R() - 0.5) * 0.06, Math.sin(a) * r + (R() - 0.5) * 0.06, hang + G() * 0.95 + (0.35 + 0.65 * r) * Math.sin(a - hang)]); } list.sort((p, q) => (q[0] * Math.cos(hang) + q[1] * Math.sin(hang)) - (p[0] * Math.cos(hang) + p[1] * Math.sin(hang)) + (R() - 0.5) * 0.4);
+    for (const [x, y, a] of list) leaf(x * U, y * U, a, L * U * (0.85 + R() * 0.4), W * U * (0.9 + R() * 0.3), 0.5 + (R() - 0.5) * 0.36, R() * 255 | 0);
+    if (kind === 2) for (let i = 0; i < 58; i++) { const a = i * 2.39996 + 1, r = Math.sqrt((i + 0.5) / 58) * 0.80, q = S * (0.030 + R() * 0.014), tone = Math.round(80 + R() * 160); g.save(); g.translate(Math.cos(a) * r * U + (R() - 0.5) * 26, Math.sin(a) * r * U + (R() - 0.5) * 26); g.rotate(R() * TAU); for (let k = 0; k < 5; k++) { g.rotate(TAU / 5); g.fillStyle = `rgb(${Math.max(40, tone - (k & 1) * 26)},255,128)`; g.beginPath(); g.ellipse(q * 0.8, 0, q * 0.85, q * 0.62, 0, 0, TAU); g.fill(); } g.fillStyle = 'rgb(255,140,128)'; g.beginPath(); g.arc(0, 0, q * 0.36, 0, TAU); g.fill(); g.restore(); }
+    g.restore(); };
   put(0, 0, 0); put(S, 0, 1); put(0, S, 2); put(S, S, 3);
   // colour bleeds under the transparent parts so edges stay clean
-  const d = g.getImageData(0, 0, S * 2, S * 2); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = 120; d.data[i + 1] = ((i / 4 / (S * 2)) | 0) >= S && (i / 4) % (S * 2) < S ? 200 : 0; }
+  const d = g.getImageData(0, 0, S * 2, S * 2); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = 125; d.data[i + 2] = 128; d.data[i + 1] = ((i / 4 / (S * 2)) | 0) >= S && (i / 4) % (S * 2) < S ? 200 : 0; }
   const t = new THREE.DataTexture(new Uint8Array(d.data.buffer), S * 2, S * 2); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 

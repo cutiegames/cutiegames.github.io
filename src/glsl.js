@@ -23,6 +23,8 @@ float groundAt(vec2 p) {
   vec2 q = clamp((p / ${SIZE}. + .5) * ${N}. - .5, 0., ${N - 1}.001 - 1.); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
   return mix(mix(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r, f.x), f.y);
 }
+// Long slow gusts that roll over the island: grass, bushes and trees all bend to the same one.
+vec2 windAt(vec2 at) { float r = textureLod(uNoise, at / 94. - vec2(uTime * .0068, uTime * .0026), 0.).r; return vec2(.86, .34) * (.10 + .62 * smoothstep(.50, .74, r)); }
 vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // height, slope x, slope z, metres to the road
 float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
