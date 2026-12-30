@@ -6,7 +6,7 @@ export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 #define TAU 6.2831853
 #define sat(x) clamp(x, 0., 1.)
-uniform float uTime, uGlow, uPx;
+uniform float uTime, uGlow, uNight, uPx, uVanY; uniform vec4 uBeam; // van place, way it points
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
@@ -46,6 +46,12 @@ void put(vec3 c, vec3 n, float id, float ink, float kind) {
   vec2 e = n.y >= 0. ? n.xz : (1. - abs(n.zx)) * vec2(n.x >= 0. ? 1. : -1., n.z >= 0. ? 1. : -1.);
   oCol = vec4(c, ink); oInfo = vec4(e * .5 + .5, id, kind);
 }
+// Evening light of the villages: lanterns, windows and garlands, baked as pools on the plan of the island.
+vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { if (uGlow < .3) return c; vec2 q = (p.xz + n.xz * 1.6) / ${SIZE}. + .5; float g = textureLod(uLane, q, 0.).g;
+  float up = p.y - textureLod(uField, q, 0.).r - 1.6; g *= exp(-up * up / (up > 0. ? 14. : 30.)) * (.72 + .28 * n.y) * smoothstep(.3, 1., uGlow);
+  // the headlights of the van
+  vec2 r = p.xz - uBeam.xy; float f = dot(r, uBeam.zw), s = abs(dot(r, vec2(uBeam.w, -uBeam.z))), h = p.y - uVanY - .8, w = .9 + max(f, 0.) * .30, b = exp(-pow(s / w, 2.) * 1.3) * smoothstep(1.7, 3.6, f) * exp(-max(f, 0.) / 27.) * exp(-h * h / (6. + max(f, 0.) * .5)) * mix(max(dot(n.xz, -uBeam.zw), 0.) * .9 + .1, 1., n.y * n.y) * 1.25 * mix(.35, 1., uNight) * smoothstep(.6, 1., uGlow);
+  g = g + b * (1. - g * .4); if (g < .01) return c; g = g * .55 + .30 * smoothstep(.18, .26, g + wob * .12) + .25 * smoothstep(.46, .56, g + wob * .15); vec3 k = mix(vec3(1.10, .68, .12), vec3(2.7, 1.45, .20), uNight) * mix(1.45, .62, smoothstep(.12, .62, dot(c, vec3(.33)))); /* lamps fill the shadows first */ k = c * (1. + g * k) + g * vec3(.055, .030, .0); return mix(k, .58 + .40 * (1. - exp((.58 - k) / .40)), step(.58, k)); }
 float sunShadow(vec3 w, vec3 n) {
   vec4 c = uShadowMat * vec4(w + n * .12, 1.);
   vec2 far = abs(c.xy - .5) * 2.; float edge = max(far.x, far.y);

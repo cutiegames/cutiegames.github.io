@@ -311,11 +311,14 @@ export function buildWorld() {
 
   // blurred lushness makes the forest floor
   { const t = new Float32Array(N * N); for (let pass = 0; pass < 2; pass++) for (const s of [1, N]) { t.set(lush); for (let o = 3 * N; o < N * N - 3 * N; o++) lush[o] = (t[o - 3 * s] + t[o - 2 * s] + t[o - s] + t[o] + t[o + s] + t[o + 2 * s] + t[o + 3 * s]) / (pass ? 7 : 3.4); } }
-  const mask = new Uint8Array(N * N * 4), lane = new Uint8Array(N * N), fieldT = new Float32Array(N * N * 4);
+  const mask = new Uint8Array(N * N * 4), lane = new Uint8Array(N * N * 2), fieldT = new Float32Array(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i, l = heights[j * N + Math.max(i - 1, 0)], r = heights[j * N + Math.min(i + 1, N - 1)], u = heights[Math.max(j - 1, 0) * N + i], d = heights[Math.min(j + 1, N - 1) * N + i];
     mask[o * 4] = clamp(ao[o], 0, 1) * 255; mask[o * 4 + 1] = clamp(pave[o], 0, 1) * 255; mask[o * 4 + 2] = clamp(lush[o], 0, 1) * 255; mask[o * 4 + 3] = field[o] * 80;
-    fieldT[o * 4] = heights[o]; fieldT[o * 4 + 1] = (r - l) / (2 * CELL); fieldT[o * 4 + 2] = (d - u) / (2 * CELL); fieldT[o * 4 + 3] = roadDist[o]; lane[o] = clamp(laneDist[o] / 12, 0, 1) * 255; }
+    fieldT[o * 4] = heights[o]; fieldT[o * 4 + 1] = (r - l) / (2 * CELL); fieldT[o * 4 + 2] = (d - u) / (2 * CELL); fieldT[o * 4 + 3] = roadDist[o]; lane[o * 2] = clamp(laneDist[o] / 12, 0, 1) * 255; }
 
   const nearestRoad = (x, z) => { let best = null, bd = 1e9; for (const r of roads) for (let i = r.lane ? 6 : 0; i < r.n - (r.lane ? 6 : 0); i += 2) { const d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; best = { road: r, i }; } } best.d = Math.sqrt(bd); return best; };
-  return { heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, vil };
+  // pools of evening light: everything that burns in the villages, on the same plan as the lanes
+  const lights = lamps.map((l) => [l[0] + Math.sin(l[3]) * 0.6, l[2] + Math.cos(l[3]) * 0.6, 0.85, 7]);
+  const kindle = () => { const g = new Float32Array(N * N); for (const [x, z, a, r] of lights) { const ci = (x / SIZE + 0.5) * N - 0.5, cj = (z / SIZE + 0.5) * N - 0.5, w = (r * 1.7) / CELL; for (let j = Math.max(0, Math.ceil(cj - w)); j <= Math.min(N - 1, cj + w); j++) for (let i = Math.max(0, Math.ceil(ci - w)); i <= Math.min(N - 1, ci + w); i++) { const d = Math.hypot(i - ci, j - cj) * CELL / r; g[j * N + i] += a * Math.exp(-d * d * 1.6); } } for (let o = 0; o < g.length; o++) if (g[o]) lane[o * 2 + 1] = 255 * (1 - Math.exp(-g[o])); };
+  return { lights, kindle, heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, lake: LAKE, plants, crops, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, vil };
 }
