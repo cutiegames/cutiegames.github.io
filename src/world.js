@@ -275,7 +275,7 @@ export function buildWorld() {
   const step = 6.6;
   for (let gx = -HALF + 60; gx < HALF - 60; gx += step) for (let gz = -HALF + 60; gz < HALF - 60; gz += step) {
     const x = gx + (R() - 0.5) * step * 1.1, z = gz + (R() - 0.5) * step * 1.1, h = heightAt(x, z); if (h < 1.7) continue;
-    const d = coast(x, z), b = beachiness(x, z), sl = slopeAt(x, z); if (sl > 0.85 || !free(x, z, ROAD_HALF + 3.4, 1.5) || field[at(x, z)]) continue;
+    const d = coast(x, z), b = beachiness(x, z), sl = slopeAt(x, z), sheer = Math.max(...[0, 1, 2, 3, 4, 5].map((q) => Math.abs(heightAt(x + Math.cos(q * 1.047) * 3.5, z + Math.sin(q * 1.047) * 3.5) - h))); if (sl > 0.85 || sheer > 2.7 || !free(x, z, ROAD_HALF + 3.4, 1.5) || field[at(x, z)]) continue;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 12 && h < LAKE.level + 0.5) continue;
     const v = villageAt(x, z), k = R(), f = fbm(x / 130 + 11, z / 130 - 4, 3);
     if (b > 0.5 && d < 62) { if (h > 1.9 && d > 24 && k < 0.17) SP(k < 0.12 ? 'palm' : 'bush', x, z, 0.8 + R() * 0.5, k < 0.12 ? 0.3 : 0); continue; }
@@ -289,7 +289,7 @@ export function buildWorld() {
   }
   // rocks: in the hills, at the feet of cliffs, out at sea
   const rocks = [];
-  for (let k = 0; k < 13000; k++) { const x = (R() - 0.5) * 1960, z = (R() - 0.5) * 1100 + spine((x)), d = coast(x, z); if (d < -46) continue; const b = beachiness(x, z), h = heightAt(x, z), foot = d < 3 && d > -13 && b < 0.4, shallow = d < -4 && b > 0.4 && R() < 0.12, sl = d > 8 && (slopeAt(x, z) > 0.55 || R() < 0.03);
+  for (let k = 0; k < 13000; k++) { const x = (R() - 0.5) * 1960, z = (R() - 0.5) * 1100 + spine((x)), d = coast(x, z); if (d < -46) continue; const b = beachiness(x, z), h = heightAt(x, z), foot = d < 3 && d > -13 && b < 0.4, shallow = d < -4 && b > 0.4 && R() < 0.12, sq = d > 8 ? slopeAt(x, z) : 0, sl = d > 8 && sq < 1.1 && (sq > 0.55 || R() < 0.03);
     if (!(foot || shallow || (sl && R() < 0.5))) continue; if (sample(roadDist, x, z) < 9 || !free(x, z, 9, 3)) continue; if (d > 8 && field[at(x, z)]) continue;
     const s = foot ? 1.2 + R() * R() * 4.2 : 0.5 + R() * R() * 1.7; rocks.push([x, h - s * 0.12, z, s, R()]); if (s > 0.9 && d > 0) addSolid({ x, z, r: s * 0.75 }); }
   for (let k = 0; k < 46; k++) { const a = R() * TAU, [cx, cz] = shoreAt(a, -22 - R() * 60); if (beachiness(cx, cz) > 0.4) continue; for (let q = 0; q < 3; q++) rocks.push([cx + (R() - 0.5) * 14, -3 - q, cz + (R() - 0.5) * 14, (q ? 3 : 7) + R() * 4, R()]); }

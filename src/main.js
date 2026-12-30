@@ -19,7 +19,7 @@ import { clamp, lerp, damp, wrapPi, smooth, TAU } from './util.js';
 
 const Q = new URLSearchParams(location.search), canvas = $('#view'), pause = () => new Promise((r) => setTimeout(r, 0));
 const say = async (t, k) => { $('#say').textContent = t; $('#bar i').style.width = `${k * 100}%`; await pause(); await pause(); };
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('meltemi-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('meltemi-' + k, JSON.stringify(v)); } catch { /* fine */ } } };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('meltemi-' + k)) ?? d; } catch { return d; } }, set(k, v) { if (location.hash === '#speed') return; try { localStorage.setItem('meltemi-' + k, JSON.stringify(v)); } catch { /* fine */ } } };
 
 async function boot() {
   await say('Mixing the paints', 0.04);
@@ -73,7 +73,7 @@ async function boot() {
   const fr = new THREE.Frustum(), M = new THREE.Matrix4(), V = new THREE.Vector3(), focus = new THREE.Vector3();
   function camera(dt, title) {
     const s = Math.sin(drive.yaw), c = Math.cos(drive.yaw), sp = Math.abs(drive.v); camYaw += wrapPi(drive.yaw - camYaw) * (1 - Math.exp(-(2.2 + sp * 0.09) * dt)); let fov = 54 + smooth(8, 27, sp) * 9, px, py, pz, ax, ay, az, k = 12;
-    const seat = !title && SEAT[S.view]; if (!seat) inA = null; van.friends.forEach((f, i) => { f.mesh.visible = !(seat && (seat.hide === i || (seat.hide === 5 && i > 1))); }); const at = (x, y, z) => { const p = V.set(x, y, z).applyMatrix4(van.root.matrixWorld); return [p.x, p.y, p.z]; };
+    const seat = !title && SEAT[S.view]; if (!seat) inA = null; van.paws.visible = seat?.hide === 0; van.friends.forEach((f, i) => { f.mesh.visible = !(seat && (seat.hide === i || (seat.hide === 5 && i > 1))); }); const at = (x, y, z) => { const p = V.set(x, y, z).applyMatrix4(van.root.matrixWorld); return [p.x, p.y, p.z]; };
     if (title) { const a = S.t * 0.05 + 2.4, r = 10.5 + 3 * Math.sin(S.t * 0.09); px = drive.x + Math.sin(drive.yaw + a) * r; pz = drive.z + Math.cos(drive.yaw + a) * r; py = drive.y + 3.4 + 1.6 * Math.sin(S.t * 0.07); ax = drive.x + Math.cos(drive.yaw + a) * -2.4; az = drive.z - Math.sin(drive.yaw + a) * -2.4; ay = drive.y + 1.5; k = 2.4; fov = 48; }
     else if (SEAT[S.view]) { const q = SEAT[S.view], p = V.set(...q.p).applyMatrix4(van.tilt.matrixWorld); px = p.x; py = p.y; pz = p.z; const lean = clamp(yawOff, -2.5, 2.5), a = drive.yaw + (S.view === 6 ? wrapPi(camYaw - drive.yaw) : 0) + (q.yaw || 0) * (1 - Math.min(Math.abs(lean), 1)) + lean + drive.steer * 0.10 * smooth(1, 10, sp), e = clamp(-q.down - drive.pitch * 0.85 - pitOff, -1.1, 0.8); inA = inA === null ? a : inA + wrapPi(a - inA) * (1 - Math.exp(-16 * dt)); inE = damp(inE, e, 10, dt); ax = px + Math.sin(inA) * Math.cos(inE) * 10; az = pz + Math.cos(inA) * Math.cos(inE) * 10; ay = py + Math.sin(inE) * 10; fov = q.fov + smooth(8, 27, sp) * 5; }
     else if (S.view === 7) { const y = yawOff + 0.30, p = clamp(0.12 + pitOff, -0.3, 0.9); px = drive.x + Math.sin(drive.yaw + y) * 5.6; pz = drive.z + Math.cos(drive.yaw + y) * 5.6; py = drive.y + 1.9 + p * 3; [ax, ay, az] = at(0, 1.45, 0.4); k = 16; fov = 50; }
@@ -85,7 +85,7 @@ async function boot() {
   }
   function vanPose(dt) {
     van.root.position.set(drive.x, drive.y + 0.03, drive.z); van.root.rotation.set(0, drive.yaw, 0); const e = new THREE.Euler(drive.pitch, 0, -drive.roll, 'YXZ'); van.root.quaternion.multiply(new THREE.Quaternion().setFromEuler(e)); const sp = Math.abs(drive.v), acc = clamp((drive.v - (vanPose.v ?? 0)) / Math.max(dt, 1e-3), -14, 14); vanPose.v = drive.v; vanPose.a = damp(vanPose.a || 0, acc, 6, dt); const lat = drive.steer * Math.min(sp, 18) * drive.v / Math.max(sp, 1);
-    van.tilt.position.y = clamp(drive.bounce, -0.22, 0.2) + Math.sin(S.t * 24) * 0.0025; van.tilt.rotation.set(-vanPose.a * 0.006, 0, clamp(lat * 0.0042, -0.09, 0.09)); van.steer.rotation.z = -drive.steer * 1.5; van.wheels.forEach((w, i) => { w.hub.rotation.y = i < 2 ? drive.steer * 0.48 : 0; w.rotation.x = drive.spin; }); const wind = clamp(sp / 22, 0, 1);
+    van.tilt.position.y = clamp(drive.bounce, -0.22, 0.2) + Math.sin(S.t * 24) * 0.0025; van.tilt.rotation.set(-vanPose.a * 0.006, 0, clamp(lat * 0.0042, -0.09, 0.09)); van.steer.rotation.z = -drive.steer * 1.5; van.paws.rotation.z = -drive.steer * 0.55; van.wheels.forEach((w, i) => { w.hub.rotation.y = i < 2 ? drive.steer * 0.48 : 0; w.rotation.x = drive.spin; }); const wind = clamp(sp / 22, 0, 1);
     van.friends.forEach((f, i) => { f.v += (-f.o * 130 - f.v * 9) * dt * f.k - (drive.bounce - (f.b || 0)) * 22; f.b = drive.bounce; f.o = clamp(f.o + f.v * dt, -0.05, 0.28); f.g.position.y = f.y + f.o; f.g.rotation.set(-vanPose.a * 0.013, 0, damp(f.g.rotation.z, clamp(-lat * 0.011, -0.2, 0.2), 5, dt)); f.mesh.pose.w = wind; }); van.body.pose.w = wind; van.body.pose.x = 0.1; van.sync();
   }
   function effects(dt) {
