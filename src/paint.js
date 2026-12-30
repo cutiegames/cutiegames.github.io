@@ -121,9 +121,14 @@ export function waterMaterial(lake) {
     vec2 g2 = sw.yz * open * midW + (vec2(r1.r + r2.r, r1.g + r2.g) - 1.) * vec2(.16) * mix(.3, 1., open); vec3 wn = normalize(vec3(-g2.x, 1., -g2.y));
     float gust = textureLod(uNoise, p / 150. + uTime * .004, 1.).r, face = (-dot(g2, normalize(vec2(.87, .49))) * 2.2 + sw.x * .26 * midW * open) * smoothstep(.25, .7, gust) + ry.x * .5 + ry.y * .75 + ry.w * .55 + (gust - .5) * .25;
     c = mix(c, c * vec3(.70, .85, .92), smoothstep(.06, .16, -face) * .62 * open); c = mix(c, c * 1.10 + vec3(.03, .065, .055), smoothstep(.10, .20, face) * .60 * open); c = mix(c, mix(c, vec3(.42, .80, .78), .5), smoothstep(.30, .46, face) * .7 * open);
+    // Seen from afar the wind draws on the sea: ruffled dark patches, long streaks where the air rolls, and slicks where it rests
+    float away_ = smoothstep(60., 420., dist) * smoothstep(3., 9., d), calm = 0.; if (away_ > .01) {
+      vec2 wa = vec2(dot(p, vec2(.90, .43)), dot(p, vec2(-.43, .90))); vec4 reg = textureLod(uNoise, p / 2600. + .3, 1.), gu = textureLod(uNoise, p / 760. + reg.rg * .35 + uTime * .0011, 1.); float roll = textureLod(uNoise, vec2(wa.x / 1900. - uTime * .0016, wa.y / 210.) + reg.r * .3, 1.).r, paw = textureLod(uDab, rot(p, .46) / vec2(150., 420.) + uTime * .0012, 1.).r;
+      float ruf = (reg.g - .5) * 1.1 + (gu.r - .5) * 1.3 + (roll - .5) * .9 + (paw - .5) * .5 + (r3.r - .5) * .35; calm = smoothstep(.10, .17, -ruf + (r3.g - .5) * .16);
+      c = mix(c, c * vec3(.74, .84, .90), smoothstep(.07, .12, ruf) * .55 * away_); c = mix(c, c * vec3(.80, .88, .93), smoothstep(.22, .28, ruf) * .5 * away_); c = mix(c, mix(c, uSkyMid * vec3(.80, .98, 1.02), .42), calm * away_ * .75); }
     // sky on the water at low angles
     float fr = pow(1. - max(dot(V, wn), 0.), 4.5); vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), wn, .55))); R.y = abs(R.y) + .03; vec3 sky = skySoft(normalize(R)); vec4 st = vec4(r2.r * .5 + r3.r * .5, r2.g * .5 + r3.g * .5, 0., 0.);
-    sky = mix(sky, uSkyTop * vec3(.75, .95, 1.05), .30); c = mix(c, sky, sat(fr * 1.05) * .62 * smoothstep(.12, .5, fr * .6 + r2.g * .5 + r1.g * .15) * smoothstep(.04, .5, d)); c *= mix(mix(vec3(.90, .93, .95), uShade, .42), uSunCol, sh);
+    float far_ = smoothstep(120., 900., dist), warm = sat((uSkyLow.r - uSkyLow.b) * 2.2); sky = mix(sky, uSkyTop * vec3(.75, .95, 1.05), .30 * (1. - .8 * warm * far_)); sky = mix(sky, mix(uSkyLow, uSunCol, .25) * vec3(1.0, .93, .92), warm * far_ * .6); c = mix(c, sky, sat(fr * (1.05 + .5 * far_ * warm)) * mix(.62, .80, far_ * warm) * smoothstep(.12, .5, fr * .6 + r2.g * .5 + r1.g * .15) * smoothstep(.04, .5, d)); c *= mix(mix(vec3(.90, .93, .95), uShade, .42), uSunCol, sh);
     // the sun's road
     vec3 H = normalize(V + uSun); float gl = pow(max(dot(normalize(vec3(-g2.x * 1.3 + (r1.g - .5) * .45, 1., -g2.y * 1.3 + (r1.r - .5) * .45)), H), 0.), 110.); c = mix(c, uSunCol * vec3(1.02, .99, .90), smoothstep(.35, .6, gl) * .8 * sh * smoothstep(.2, 1., d));
     // foam: a lace at the edge, combers behind it, a collar round the cliffs
@@ -133,7 +138,7 @@ export function waterMaterial(lake) {
     float k = shore / 9. + uTime / 6.2 + textureLod(uNoise, p / 130., 1.).r * 2.6, w = fract(k), id = floor(k); float size = textureLod(uNoise, p / 57. + id * .37, 1.).g, line = smoothstep(.0, .05, w) * smoothstep(.34, .06, w), zone = smoothstep(30., 17., shore) * smoothstep(3., 7., shore) * (1. - steep) * smoothstep(.38, .52, size);
     c = mix(c, c * vec3(.72, .86, .88), smoothstep(.86, 1., w) * zone * .8); foam = max(foam, zone * line * smoothstep(.30, .5, holes + .5 * smoothstep(.16, .04, w)));
     float collar = smoothstep(4.6, .3, away > 1088. ? 99. : d * 1.25 + (nz.r - .5) * 5. + .9 * sin(uTime * .9 + nz.g * 22.)) * steep; foam = max(foam, collar * smoothstep(.28, .5, holes + .3));
-    float crest = smoothstep(.40, .62, sw.x + (broad.r - .5) * .9 + (r2.g - .5) * .5) * smoothstep(.44, .56, holes * .45 + r1.g * .7) * smoothstep(3., 8., d) * midW, far = smoothstep(.66, .70, r2.g * .6 + r3.g * .35 + (broad.r - .5) * .35) * smoothstep(4., 9., d) * smoothstep(1500., 200., dist); foam = max(foam, max(crest * .8, far * .45 * smoothstep(30., 140., dist)));`}
+    float crest = smoothstep(.40, .62, sw.x - .38 * smoothstep(.56, .44, textureLod(uNoise, rot(p - uTime * vec2(2.6, 1.5), .5) / vec2(62., 96.), 1.).r) + (broad.r - .5) * .9 + (r2.g - .5) * .5) * smoothstep(.44, .56, holes * .45 + r1.g * .7) * smoothstep(3., 8., d) * midW, far = smoothstep(.66, .70, r2.g * .6 + r3.g * .35 + (broad.r - .5) * .35) * smoothstep(4., 9., d) * smoothstep(1500., 200., dist) * (1. - calm); foam = max(foam, max(crest * .8, far * .45 * smoothstep(30., 140., dist)));`}
     vec3 fc = mix(vec3(.80, .86, .95), vec3(.99, .98, .955), smoothstep(.2, .7, foam)) * mix(uShade * 1.12, uSunCol, sh); c = mix(c, fc, sat(foam));
     c = mix(c, uAir, smoothstep(700., 4200., dist) * .7); c = mix(c, uAir, smoothstep(2400., 4400., dist) * smoothstep(20., 90., uCam.y));
     put(c, wn, .5, 0., .5);
@@ -161,7 +166,9 @@ export function skyMaterial() {
 // ---- things ----
 const MOVE = /* glsl */ `
 in vec3 aCol, aMat, aPivot;
-#ifdef INST
+#ifdef POOL
+in float iI; uniform sampler2D uPool; vec4 iA; vec2 iB; vec3 iC; void fetch() { int q = int(iI + .5) * 3; ivec2 a = ivec2(q % 1536, q / 1536); iA = texelFetch(uPool, a, 0); vec4 b = texelFetch(uPool, a + ivec2(1, 0), 0); iB = b.xy; iC = vec3(b.zw, texelFetch(uPool, a + ivec2(2, 0), 0).x); }
+#elif defined(INST)
 in vec4 iA; in vec2 iB; in vec3 iC;
 #else
 uniform vec4 uPose; uniform vec3 uTint; // x seed, y walk phase, z walk amount, w wind
@@ -184,9 +191,12 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
 }`;
 const PLACE = /* glsl */ `
 #ifdef INST
+  #ifdef POOL
+  fetch();
+  #endif
   vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; vec3 tint = iC; float gait = uTime * (doing > 2.5 ? 13. : 7.) + seed * 9.;
   #if GRAZE
-    float down = STRIDE_ON == 1 ? step(1.5, doing) * step(doing, 2.5) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.05 + .10 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.9 * aPivot.y * .55, .16) * down; }
+    float down = STRIDE_ON == 1 ? step(1.5, doing) * step(doing, 2.5) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
   #endif
   animate(p, n, seed, gait, doing > .5 && doing < 2.5 ? 0. : STRIDE * (doing > 2.5 ? 1.35 : 1.), 0.); vec3 loc = p;
   float yaw = iB.x;
@@ -214,9 +224,9 @@ const PLACE = /* glsl */ `
   float seed = uPose.x; vec3 tint = uTint; animate(p, n, seed, uPose.y, uPose.z, uPose.w); vec3 loc = p; vec3 w = (modelMatrix * vec4(p, 1.)).xyz; n = mat3(modelMatrix) * n;
 #endif
 `;
-export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, graze = 0, shadow = false, side } = {}) {
-  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}) };
-  const uniforms = inst ? {} : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, graze = 0, pool = 0, shadow = false, side } = {}) {
+  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}), ...(pool ? { POOL: 1 } : {}) };
+  const uniforms = inst ? (pool ? { uPool: U.uPool } : {}) : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
   if (shadow) return material(MOVE + /* glsl */ `void main() { vec3 p = position, n = normal; ${PLACE} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `void main() {}`, { defines, uniforms, shadow: true, side: THREE.DoubleSide, colorWrite: false });
   return material(MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed;
   void main() { vec3 p = position, n = normal; vLN = n; ${PLACE} vL = position; vW = w; vN = n; vM = aMat; vC = aCol.x < 0. ? tint * -aCol.x : aCol; vSeed = seed; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, SKYFN + ROCK + /* glsl */ `

@@ -1,7 +1,8 @@
 // Clouds: heaps of vapour that really exist above the island. They are marched a small tile at a time into a picture of the
 // whole sky, and once more from the sun into a map of their shadows, which the ground, the sea and the god rays all read.
 import { THREE, U, pass, draw } from './engine.js';
-const BASE = 430, TOP = 780, MID = 510, WIND = [5.4, 2.6], SPAN = 3200, FARC = 11000;
+import { rng } from './util.js';
+const BASE = 430, TOP = 850, MID = 520, WIND = [5.4, 2.6], SPAN = 3200, FARC = 11000, WRAP = 9600, HN = 512;
 export const CLOUDS = /* glsl */ `
 uniform sampler2D uPanA, uPanB; uniform vec4 uPanOA, uPanOB; uniform float uPanMix; // origin xyz, time
 vec2 panUv(vec3 d) { return vec2(atan(d.x, -d.z) / TAU + .5, pow(sat(asin(clamp(d.y, 0., 1.)) / 1.5708), .6)); }
@@ -11,40 +12,53 @@ vec4 cloudsAt(vec3 d, vec2 jog) {
   vec3 P = uCam + d * min((${MID}. - uCam.y) / max(d.y, .012), 9000.);
   return mix(textureLod(uPanA, panUv(panDir(P, uPanOA)) + jog, 0.), textureLod(uPanB, panUv(panDir(P, uPanOB)) + jog, 0.), uPanMix); }
 `;
+// Skin: round caps with sharp creases between them, and small heads that only grow on big heads.
 const NOISE3 = /* glsl */ `uniform float uZ; in vec2 vUv; out vec4 o;
 vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-float wor(vec3 p, float n) { p *= n; vec3 i = floor(p), f = p - i; float d = 1.; for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) { vec3 g = vec3(x, y, z), q = g + h33(mod(i + g, n) + n * 3.7) - f; d = min(d, dot(q, q)); } return 1. - sqrt(d); }
-void main() { vec3 p = vec3(vUv, uZ); float a = wor(p, 4.), b = wor(p, 8.), c = wor(p, 16.), d = wor(p, 27.); o = vec4(a * .60 + b * .28 + c * .12, b * .58 + c * .29 + d * .13, 0., 1.); }`;
+float cap(vec3 p, float n) { p *= n; vec3 i = floor(p), f = p - i; float d = 1.; for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) { vec3 g = vec3(x, y, z), q = g + h33(mod(i + g, n) + n * 3.7) - f; d = min(d, dot(q, q)); } float b = max(0., 1. - min(1., d * 1.15) - .04) / .96; return b * inversesqrt(b + .1) * 1.0488; }
+void main() { vec3 p = vec3(vUv, uZ), w = p + .02 * vec3(sin(TAU * (p.y * 2. + p.z)), sin(TAU * (p.z * 2. + p.x)), sin(TAU * (p.x * 2. + p.y))); float a = cap(w, 4.), b = cap(p, 8.), c = cap(p, 16.), d = cap(p, 26.); o = vec4(a * (.62 + .38 * b * (.6 + .4 * c)), b * (.6 + .4 * c * (.6 + .4 * d)), 0., 1.); }`;
+/** Where the heaps stand: every cloud is a crowd of domes on one flat base. Red: height, green: steepness, blue: metres to the nearest cloud. */
+function heaps() {
+  const R = rng(41), H = new Float32Array(HN * HN), C = WRAP / HN, clouds = [];
+  const kinds = [[14, 460, 330], [30, 290, 200], [54, 150, 95]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
+    const turn = 0.45 + (R() - 0.5) * 1.2, ca = Math.cos(turn), sa = Math.sin(turn), m = size > 500 ? 26 : size > 300 ? 15 : 7, th = tall * (0.75 + R() * 0.5), px = (R() - 0.5) * 0.5, lean = 0.55 + R() * 0.25;
+    for (let q = 0; q < m; q++) { const a = q * 2.4 + R() * 0.8, e = q === 0 ? 0 : Math.sqrt((q + R() * 0.5) / m) * 0.92, ex = Math.cos(a) * e, ez = Math.sin(a) * e * lean, near = Math.max(0, 1 - Math.hypot(ex - px, ez) * 0.95), rr = r * (0.20 + 0.20 * R() + 0.14 * near), cy = th * Math.pow(near, 1.15) * (0.45 + 0.75 * R()) - rr * 0.12, ry = rr * 0.92, lx = x + (ex * ca - ez * sa) * r, lz = z + (ex * sa + ez * ca) * r, w = Math.ceil(rr / C) + 1, i0 = Math.round(lx / C), j0 = Math.round(lz / C);
+      for (let j = j0 - w; j <= j0 + w; j++) for (let i = i0 - w; i <= i0 + w; i++) { const d = Math.hypot(i * C - lx, j * C - lz) / rr; if (d >= 1) continue; const o = (((j % HN) + HN) % HN) * HN + (((i % HN) + HN) % HN), y = Math.max(cy, 0) * Math.min(1, (1 - d) * 6) + ry * Math.sqrt(1 - d * d); H[o] = Math.max(H[o], Math.min(y, TOP - BASE - 25)); } } }
+  const D = new Float32Array(HN * HN); for (let o = 0; o < D.length; o++) D[o] = H[o] > 0 ? 0 : 1e4; const at = (i, j) => ((j + HN) % HN) * HN + ((i + HN) % HN);
+  for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i - 1, j)] + C, D[at(i, j - 1)] + C, D[at(i - 1, j - 1)] + C * 1.41, D[at(i + 1, j - 1)] + C * 1.41); } for (let j = HN - 1; j >= 0; j--) for (let i = HN - 1; i >= 0; i--) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i + 1, j)] + C, D[at(i, j + 1)] + C, D[at(i + 1, j + 1)] + C * 1.41, D[at(i - 1, j + 1)] + C * 1.41); } }
+  const out = new Uint16Array(HN * HN * 4), h = THREE.DataUtils.toHalfFloat; for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j), sx = (H[at(i + 1, j)] - H[at(i - 1, j)]) / (2 * C), sz = (H[at(i, j + 1)] - H[at(i, j - 1)]) / (2 * C); out[o * 4] = h(H[o]); out[o * 4 + 1] = h(Math.min(Math.hypot(sx, sz), 6)); out[o * 4 + 2] = h(Math.min(D[o], 3000)); out[o * 4 + 3] = h(1); }
+  const t = new THREE.DataTexture(out, HN, HN, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 const FIELD = /* glsl */ `
-precision highp sampler3D; uniform sampler3D uVol; uniform float uT;
-float cover(vec2 q) { float a = textureLod(uNoise, q / 4700. + .13, 2.).g, b = textureLod(uNoise, q / 2300. + .4, 2.).r; return smoothstep(.49, .82, a * .45 + b * .55); }
-float vapour(vec3 p, bool fine) {
-  float h = (p.y - ${BASE}.) / ${TOP - BASE}.; if (h < 0. || h > 1.) return 0.;
-  p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; float c = cover(p.xz); if (c < .02) return 0.;
-  // heaps: big round lobes sit on a flat base, smaller ones on those
-  float n = texture(uVol, p / vec3(1150., 1000., 1150.)).r, d = c * .95 + (n - .50) * 1.5 - h * h * .8 - h * .25 - .30; if (d < -.12) return 0.; if (fine) d += (texture(uVol, p.zyx / 330.).g - .52) * .55 * smoothstep(.0, .15, h);
-  return sat(d * 6.) * smoothstep(0., .06, h); }`;
+precision highp sampler3D; uniform sampler3D uVol; uniform sampler2D uHeap; uniform float uT;
+// metres inside a cloud (negative: metres of clear air to go)
+float skin; float heap(vec3 p, bool fine) {
+  float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec4 m = textureLod(uHeap, p.xz / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b, 12.);
+  float s = (m.r - y) / sqrt(1. + m.g * m.g); if (s < -75.) return s + 70.;
+  float n = texture(uVol, p / 460.).r; skin = n; s += (n - .62) * 135. - 48. * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 215.).g; skin = n * .55 + g * .6; s += (g - .55) * 48.; }
+  return s; }
+float vapour(vec3 p, bool fine) { return p.y < ${BASE}. || p.y > ${TOP}. ? 0. : sat(heap(p, fine) / 26.); }`;
 const PAN = FIELD + /* glsl */ `
 in vec2 vUv; out vec4 o; uniform vec3 uFrom;
 void main() {
   float az = (vUv.x - .5) * TAU, el = pow(vUv.y, 1. / .6) * 1.5708; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)); if (d.y < .012) { o = vec4(.6, .5, 1., 0.); return; }
   float t0 = (${BASE}. - uFrom.y) / d.y, t1 = min((${TOP}. - uFrom.y) / d.y, ${FARC}.); if (t0 > ${FARC}.) { o = vec4(.6, .5, 1., 0.); return; }
-  const int S = 44; float st = (t1 - t0) / float(S), t = t0 + st * (.25 + .5 * h12(gl_FragCoord.xy)), T = 1., li = 0., hi = 0., fa = 0.; vec3 L = normalize(vec3(uSun.x, max(uSun.y, .22), uSun.z));
-  for (int i = 0; i < S; i++) { vec3 p = uFrom + d * t; float v = vapour(p, true);
-    if (v > .01) { float a = 1. - exp(-v * min(st, 60.) * .035), q = 0.; q += vapour(p + L * 16., true) * 22.; q += vapour(p + L * 44., false) * 34.; q += vapour(p + L * 92., false) * 60.; q += vapour(p + L * 180., false) * 100.;
-      float hh = (p.y - ${BASE}.) / ${TOP - BASE}., lit = exp(-q * .021) * .82 + exp(-q * .005) * .18; lit = lit * .86 + .20 * hh; li += T * a * lit; hi += T * a * hh; fa += T * a * t; T *= 1. - a; if (T < .02) break; }
-    t += st; }
+  float t = t0 + 14. * h12(gl_FragCoord.xy), T = 1., li = 0., hi = 0., fa = 0.; vec3 L = normalize(vec3(uSun.x, max(uSun.y, .22), uSun.z));
+  for (int i = 0; i < 56 && t < t1; i++) { vec3 p = uFrom + d * t; float s = heap(p, true), sk = skin, v = sat(s / 26.), st = clamp(t * .009, 14., 80.);
+    if (v > .01) { float a = 1. - exp(-v * st * .045), q = 0.; q += vapour(p + L * 14., true) * 20.; q += vapour(p + L * 38., true) * 30.; q += vapour(p + L * 84., false) * 58.; q += vapour(p + L * 170., false) * 100.;
+      float hh = (p.y - ${BASE}.) / ${TOP - BASE}., low = smoothstep(0., .30, hh), lit = exp(-q * .020) * .80 + exp(-q * .0045) * .20; lit = lit * (.74 + .16 * low) + .10 * low + .10 * hh ; lit += (sk - .62) * (.30 + .30 * (1. - lit)); li += T * a * lit; hi += T * a * hh; fa += T * a * t; T *= 1. - a; if (T < .02) break; t += st; }
+    else t += max(st * .8, -s * .8); }
   float A = 1. - T, k = max(A, .001); fa /= k; o = vec4(li / k, hi / k, sat(fa / 9000.), A * smoothstep(${FARC}., 5500., fa)); if (A < .004) o = vec4(.7, .5, .5, 0.); }`;
-const SHADE = FIELD + /* glsl */ `in vec2 vUv; out vec4 o; void main() { vec2 g = (vUv - .5) * ${SPAN}.; vec2 k = uSun.xz / max(uSun.y, .3); float s = 0.; for (int i = 0; i < 9; i++) { float y = ${BASE}. + (float(i) + .5) * 38.; s += vapour(vec3(g + k * y, y).xzy, i > 0 && i < 5); } o = vec4(exp(-s * 1.1)); }`;
+const SHADE = FIELD + /* glsl */ `in vec2 vUv; out vec4 o; void main() { vec2 g = (vUv - .5) * ${SPAN}.; vec2 k = uSun.xz / max(uSun.y, .3); float s = 0.; for (int i = 0; i < 8; i++) { float y = ${BASE}. + (float(i) + .4) * 48.; s += vapour(vec3(g + k * y, y).xzy, false); } o = vec4(exp(-s * 1.3)); }`;
 export const SHADOWSPAN = SPAN;
 
 export class Clouds {
   constructor(r, still) {
-    this.r = r; const L = THREE.LinearFilter, n = 64, vol = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping; vol.texture.minFilter = vol.texture.magFilter = L; const mk = pass(NOISE3, { uZ: { value: 0 } });
+    this.r = r; const L = THREE.LinearFilter, n = 80, vol = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping; vol.texture.minFilter = vol.texture.magFilter = L; const mk = pass(NOISE3, { uZ: { value: 0 } });
     for (let z = 0; z < n; z++) { mk.uniforms.uZ.value = (z + 0.5) / n; draw(r, mk, vol, z); }
     [this.w, this.h] = still ? [1536, 384] : [3072, 768]; this.nx = 8; this.ny = 6; const o = { depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: L, magFilter: L };
-    this.p = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(this.w, this.h, o)); this.o = [0, 1, 2].map(() => new THREE.Vector4()); this.t = { value: 0 }; this.from = { value: new THREE.Vector3() }; const v = { value: vol.texture };
-    this.pan = pass(PAN, { uVol: v, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true;
+    this.p = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(this.w, this.h, o)); this.o = [0, 1, 2].map(() => new THREE.Vector4()); this.t = { value: 0 }; this.from = { value: new THREE.Vector3() }; const v = { value: vol.texture }, hp = { value: heaps() };
+    this.pan = pass(PAN, { uVol: v, uHeap: hp, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uHeap: hp, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true;
   }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
   update(time, cam, all) {

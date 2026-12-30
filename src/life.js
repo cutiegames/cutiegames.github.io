@@ -1,5 +1,5 @@
 // Who lives here: sunbathers, villagers, flocks, gulls, dolphins and boats.
-import { THREE, Mesher, Scatter } from './engine.js';
+import { THREE, Mesher, Scatter, Pool } from './engine.js';
 import { solidMaterial } from './paint.js';
 import { KIND, sit, bather, sitting, stand, quad, bird, crab, turtle, seal, dolphin, INK, WHITE } from './animals.js';
 import { umbrella, boat } from './town.js';
@@ -17,7 +17,7 @@ function scooterCar(k, q) {
   return m.build();
 }
 export function buildLife(world, scene, shadowScene) {
-  const R = rng(99), out = [], soft = solidMaterial({ inst: true, critter: 1, soft: 1 }), softS = solidMaterial({ inst: true, critter: 1, soft: 1, shadow: true }), graze = solidMaterial({ inst: true, critter: 1, soft: 1, graze: 1 }), grazeS = solidMaterial({ inst: true, critter: 1, soft: 1, graze: 1, shadow: true }), prop = solidMaterial({ inst: true, soft: 1, side: THREE.DoubleSide }), propS = solidMaterial({ inst: true, soft: 1, shadow: true }), free = solidMaterial({ inst: true, critter: 1, side: THREE.DoubleSide });
+  const R = rng(99), out = [], pool = new Pool(), soft = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1 }), softS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, shadow: true }), graze = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, graze: 1 }), grazeS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, graze: 1, shadow: true }), prop = solidMaterial({ inst: true, pool: 1, soft: 1, side: THREE.DoubleSide }), propS = solidMaterial({ inst: true, pool: 1, soft: 1, shadow: true }), free = solidMaterial({ inst: true, pool: 1, critter: 1, side: THREE.DoubleSide });
   const lots = {}, geos = {}; const put = (name, x, z, rot, s = 1, y, c) => { c = c || BRIGHT[(R() * 7) | 0]; (lots[name] ||= []).push([x, y ?? world.heightAt(x, z), z, s, rot, R(), ...c]); };
   const HATS = [[0.97, 0.88, 0.66], [0.96, 0.93, 0.86], [0.93, 0.62, 0.52]], GOLD = [0.92, 0.76, 0.38], RED = [0.90, 0.32, 0.36];
   const bathers = { cat: { glasses: RED }, dog: { closed: true }, bear: { glasses: GOLD }, panda: { glasses: [0.95, 0.5, 0.65] }, pig: { closed: true, hat: HATS[0] }, otter: { glasses: GOLD }, fox: { closed: true }, bunny: { glasses: [0.98, 0.7, 0.8] }, koala: { closed: true }, frog: {} };
@@ -63,11 +63,11 @@ export function buildLife(world, scene, shadowScene) {
 
   const HERD = ['sheep', 'goat', 'brown', 'cow', 'donkey'];
   const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 42 }; };
-  const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
+  const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { pool, near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
   for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart'].includes(n); add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 210 : 330 }); }
   // things that move about
-  const sailM = solidMaterial({ inst: true, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, critter: 1, soft: 1, stride: 0.55, shadow: true });
-  const herdM = solidMaterial({ inst: true, critter: 1, soft: 1, stride: 0.5, graze: 1 }), herdS = solidMaterial({ inst: true, critter: 1, soft: 1, stride: 0.5, graze: 1, shadow: true });
+  const sailM = solidMaterial({ inst: true, pool: 1, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55, shadow: true });
+  const herdM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1 }), herdS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1, shadow: true });
   const movers = [], fly = (n, count, fn, cut = 500, shadow) => { const s = add(Array.from({ length: count }, () => [0, 0, 0, 1, 0, R(), ...BRIGHT[(R() * 7) | 0]]), geos[n] ? geos[n]() : fn.geo(), { ...(geos[n] && !['kite', 'ferry', 'butterfly'].includes(n) && !n.startsWith('balloon') ? low(n) : {}), mat: shadow === 'boat' ? sailM : shadow === 'walk' ? walkM : shadow === 'herd' ? herdM : shadow === 'prop' ? prop : free, shadowMat: shadow === 'walk' ? walkS : shadow === 'herd' ? herdS : shadow === 'boat' ? undefined : shadow ? softS : undefined, radius: fn.radius || (shadow === 'boat' ? 8 : 4), cut }); movers.push({ s, fn, seeds: Array.from({ length: count }, () => [R(), R(), R()]) }); };
   const homes = Array.from({ length: 9 }, (_, i) => shoreAt((i / 9) * TAU, -4));
   fly('gull', 45, (t, i, s, d, o) => { const h = homes[i % 9], w = 0.16 + s[0] * 0.12, r = 14 + s[1] * 42, a = t * w * (i & 1 ? 1 : -1) + s[2] * TAU; d[o] = h[0] + Math.cos(a) * r; d[o + 1] = 17 + s[0] * 24 + 2 * Math.sin(t * 0.5 + s[1] * 9); d[o + 2] = h[1] + Math.sin(a) * r; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)) + (i & 1 ? 0 : Math.PI); }, 700);
@@ -90,5 +90,6 @@ export function buildLife(world, scene, shadowScene) {
   ['greycat', 'otter', 'panda'].forEach((k, q) => fly('t_' + k, 7, (t, i, s, d, o) => { const P = world.villages[i].plaza, a = t * 0.12 * (q === 1 ? -1 : 1) + q * 2.1 + i, r = 7.6 + 0.8 * Math.sin(t * 0.21 + q * 2); d[o] = P.x + Math.cos(a) * r; d[o + 2] = P.z + Math.sin(a) * r; d[o + 1] = world.heightAt(d[o], d[o + 2]) + 0.02; d[o + 3] = 1.12; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)) + (q === 1 ? Math.PI : 0); }, 190, 'walk'));
   const play = (r, lag, hop) => (t, i, s, d, o) => { const P = world.villages[i].plaza, a = t * 0.55 + i - lag, R0 = r + 0.6 * Math.sin(t * 0.8 + lag); d[o] = P.x + Math.cos(a) * R0; d[o + 2] = P.z + Math.sin(a) * R0; d[o + 1] = P.y + Math.abs(Math.sin(t * 3.4 + i)) * hop; d[o + 3] = hop > 0.3 ? 0.8 : 0.78; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)); }; fly('ball', 7, play(4.3, 0, 0.75), 170, true); fly('g_bunny', 7, play(4.4, 0.42, 0), 190, 'walk'); fly('g_whitecat', 7, play(4.0, 0.75, 0), 190, 'walk'); fly('g_fox', 7, play(4.7, 1.05, 0), 190, 'walk');
   stageScenes({ world, fly, geos, put, R, scene, shadowScene, RINGS });
+  pool.open();
   return { scatters: out, move(t, cam, dt = 0, van = { x: 9999, z: 9999 }) { for (const { s, fn, seeds } of movers) for (let i = 0; i < s.n; i++) fn(t, i, seeds[i], s.d, i * 9, cam, dt, van); }, count: Object.values(lots).reduce((a, b) => a + b.length, 0) };
 }

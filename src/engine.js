@@ -6,7 +6,7 @@ const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
 /** One set of uniforms, shared by every material. */
 export const U = {
   uTime: { value: 0 }, uGlow: { value: 0 }, uPx: { value: 0.001 }, uCam: v3(), uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uShade: v3(0.7, 0.7, 0.85), uAir: v3(0.7, 0.8, 0.85),
-  uSkyTop: v3(), uSkyMid: v3(), uSkyLow: v3(), uGrade: v3(1, 1, 1), uHonk: { value: new THREE.Vector4(0, 0, 0, 99) }, uVan: v3(),
+  uSkyTop: v3(), uSkyMid: v3(), uSkyLow: v3(), uGrade: v3(1, 1, 1), uHonk: { value: new THREE.Vector4(0, 0, 0, 99) }, uVan: v3(), uPool: { value: null },
   uNoise: { value: null }, uDab: { value: null }, uCell: { value: null }, uField: { value: null }, uMask: { value: null }, uH: { value: null }, uLane: { value: null }, uCloudMap: { value: null }, uPanA: { value: null }, uPanB: { value: null }, uPanOA: { value: new THREE.Vector4() }, uPanOB: { value: new THREE.Vector4() }, uPanMix: { value: 0 }, uLeaf: { value: null },
   uShadowTex: { value: null }, uShadowMat: { value: new THREE.Matrix4() },
 };
@@ -52,26 +52,35 @@ export class Mesher {
   }
 }
 
+/** One texture holds the places of all the animals and their things: a single upload a frame in place of one per kind. Three texels each. */
+export const POOLW = 1536;
+export class Pool {
+  constructor() { this.n = 0; }
+  take(n) { const at = this.n; this.n += n; return at; }
+  open() { const h = Math.ceil((this.n * 3) / POOLW); this.a = new Float32Array(POOLW * h * 4); this.tex = new THREE.DataTexture(this.a, POOLW, h, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; U.uPool.value = this.tex; }
+}
+
 /** Many copies of one thing. Every frame the ones in view are gathered into a near and a far buffer, and those near the van into a shadow buffer. */
 export class Scatter {
   /** items: [x, y, z, scale, rotation, seed, r, g, b] */
-  constructor(scene, shadowScene, items, { near, far, mat, farMat, shadowMat, range = 60, cut = 1e9, radius = 4, shadowGeo }) {
+  constructor(scene, shadowScene, items, { near, far, mat, farMat, shadowMat, range = 60, cut = 1e9, radius = 4, shadowGeo, pool }) {
     this.n = items.length; this.d = new Float32Array(this.n * 9); items.forEach((it, i) => this.d.set(it, i * 9));
-    this.range = range; this.cut = cut; this.radius = radius; this.lists = [];
+    this.range = range; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool;
     const mk = (geo, m, where) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-      const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6));
-      g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, g, n: 0 }; this.lists.push(l); return l; };
+      let buf = null, base = 0; if (pool) { base = pool.take(this.n); g.setAttribute('iI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.n }, (_, i) => base + i), 1)); } else {
+        buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6)); }
+      g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
     this.near = mk(near, mat, scene); this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
   update(cam, planes, focus, sr, reach = 1) {
     const d = this.d, R = this.range * this.range * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); for (const l of this.lists) l.n = 0;
-    const put = (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; };
+    const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; };
     for (let i = 0, o = 0; i < this.n; i++, o += 9) {
       const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue;
       if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o);
       let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
       if (on) put(q < R || !this.far ? this.near : this.far, o);
     }
-    for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
+    for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (pl) { if (l.n) pl.tex.needsUpdate = true; } else if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
   }
 }
