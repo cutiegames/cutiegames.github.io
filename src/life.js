@@ -7,6 +7,7 @@ import { coast, beachiness, shoreAt } from './world.js';
 import { clamp, rng, TAU } from './util.js';
 import { stageScenes } from './scenes.js';
 import { wakeMinds } from './minds.js';
+import { Things } from './things.js';
 import { dressRoads, ROADSIDE } from './roadside.js';
 import { outings, OUTINGS } from './outings.js';
 import { lightFires } from './fires.js';
@@ -89,6 +90,8 @@ export function buildLife(world, scene, shadowScene) {
   const HERD = ['sheep', 'goat', 'brown', 'cow', 'donkey'];
   const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 62 }; };
   const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { pool, near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
+  world.toys = {}; for (const n of ['ball', 'ring']) { world.toys[n] = (lots[n] || []).map((q) => [q[0], q[2]]); delete lots[n]; }
+  const loose = solidMaterial({ inst: true, pool: 1 }), looseS = solidMaterial({ inst: true, pool: 1, shadow: true }), things = (world.things = new Things(world, (items, geo, cut) => { Mesher.low = true; const far = geo(); Mesher.low = false; return add(items, geo(), { far, range: 46, mat: loose, shadowMat: looseS, radius: 1.4, cut }); }));
   const named = []; for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE, ...OUTINGS].includes(n); named.push([n, add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 380 : 520 })]); }
   // things that move about
   const sailM = solidMaterial({ inst: true, pool: 1, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55, shadow: true });
@@ -126,5 +129,5 @@ export function buildLife(world, scene, shadowScene) {
   const play = (r, lag, hop) => (t, i, s, d, o) => { const P = world.villages[i].plaza, a = t * 0.55 + i - lag, R0 = r + 0.6 * Math.sin(t * 0.8 + lag); d[o] = P.x + Math.cos(a) * R0; d[o + 2] = P.z + Math.sin(a) * R0; d[o + 1] = P.y + Math.abs(Math.sin(t * 3.4 + i)) * hop; d[o + 3] = hop > 0.3 ? 0.8 : 0.78; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)); }; fly('ball', 7, play(4.3, 0, 0.75), 170, true); fly('g_bunny', 7, play(4.4, 0.42, 0), 190, 'walk'); fly('g_whitecat', 7, play(4.0, 0.75, 0), 190, 'walk'); fly('g_fox', 7, play(4.7, 1.05, 0), 190, 'walk');
   stageScenes({ world, fly, geos, put, R, scene, shadowScene, RINGS, calls }); const { mindAll } = (world.movers = movers, world.minds = wakeMinds({ world, fly, geos, R, scatters: named.filter(([n]) => !['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE, ...OUTINGS].includes(n) || /^[wst]_/.test(n)), calls }));
   pool.open();
-  return { scatters: out, move(t, cam, dt = 0, van = { x: 9999, z: 9999 }) { for (const { s, fn, seeds } of movers) for (let i = 0; i < s.n; i++) fn(t, i, seeds[i], s.d, i * 9, cam, dt, van, s.e); if (mindAll) mindAll(t, cam, dt, van); }, count: Object.values(lots).reduce((a, b) => a + b.length, 0) };
+  return { scatters: out, move(t, cam, dt = 0, van = { x: 9999, z: 9999 }) { for (const { s, fn, seeds } of movers) for (let i = 0; i < s.n; i++) fn(t, i, seeds[i], s.d, i * 9, cam, dt, van, s.e); if (mindAll) mindAll(t, cam, dt, van); things.update(dt, van, cam); }, count: Object.values(lots).reduce((a, b) => a + b.length, 0) };
 }
