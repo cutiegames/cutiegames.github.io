@@ -18,7 +18,7 @@ import { UI, bindTouch, $ } from './ui.js';
 import { clamp, lerp, damp, wrapPi, smooth, TAU } from './util.js';
 
 const Q = new URLSearchParams(location.search), canvas = $('#view'), pause = () => new Promise((r) => setTimeout(r, 0));
-const say = async (t, k) => { $('#say').textContent = t; $('#bar i').style.width = `${k * 100}%`; await pause(); await pause(); };
+const say = async (t, k) => { performance.mark(t); $('#say').textContent = t; $('#bar i').style.width = `${k * 100}%`; await pause(); await pause(); };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('meltemi-' + k)) ?? d; } catch { return d; } }, set(k, v) { if (location.hash === '#speed') return; try { localStorage.setItem('meltemi-' + k, JSON.stringify(v)); } catch { /* fine */ } } };
 
 async function boot() {
@@ -114,7 +114,7 @@ async function boot() {
   }
   await say('Letting the colours dry', 0.8); light(0); vanPose(0.016); life.move(S.t, camPos, 0, drive); camPos.y = -999; camera(0.016, true); try { await renderer.compileAsync(scene, cam); await renderer.compileAsync(shadowScene, cam); } catch { /* compiled on first use instead */ } await say('Almost there', 0.95); render(); await pause();
   window.__game = { get tier() { return tier; }, set step(v) { step = v; size(); },  scene, shadowScene, clouds, S, fresh() { render.all = true; }, drive, nav, life, world, tick, act, input, ui, renderer, cam, go, painter, size: (w, h) => { W = w; H = h; renderer.setSize(w, h, false); painter.resize(w, h); cam.aspect = w / h; }, VIEWS, camReset() { camPos.y = -999; camYaw = drive.yaw; camTurn = 0; }, free(eye, at, hour, fov = 52) { S.hour = hour; S.hourNow = hour; setHour(hour); cam.position.set(...eye); cam.lookAt(...at); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); life.move(S.t, cam.position, 0, drive); vanPose(0.016); S.fade = 0; render.all = true; render(); } };
-  $('#veil').classList.add('gone'); setTimeout(() => ($('#veil').hidden = true), 1400); window.ready = true; if (Q.has('still')) return;
+  $('#veil').classList.add('gone'); setTimeout(() => ($('#veil').hidden = true), 1400); window.ready = true; performance.mark('ready'); if (Q.has('still')) return;
   if (location.hash === '#pad') ui.setGauge(true);
   // add #speed to the address to see frames per second
   const meter = location.hash === '#speed' && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:8px;z-index:9;font:14px monospace;background:#fff;padding:2px 6px' })); let mt = 0, mn = 0, mb = 0, cpu = 0;
