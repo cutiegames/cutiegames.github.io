@@ -1,3 +1,4 @@
+import { Hills } from './hills.js';
 import { Sea } from './sea.js';
 import { THREE, U } from './engine.js';
 import { buildWorld, N, SIZE, coast, ROAD_HALF } from './world.js';
@@ -35,7 +36,7 @@ async function boot() {
   await say('Raising the island', 0.12); const world = buildWorld();
   await say('Making brushes', 0.3); const tex = (d, f, t, filt) => { const x = new THREE.DataTexture(d, N, N, f, t); x.minFilter = x.magFilter = filt; x.needsUpdate = true; return x; };
   U.uH.value = tex(world.heights, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter); const half = new Uint16Array(world.fieldT.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.fieldT[i]);
-  U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer);
+  U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer); const hills = new Hills(renderer);
   const sea = (world.sea = new Sea(world)), ground = buildGround(world, scene);
   await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); pickFires(world); world.kindle(); U.uLane.value.needsUpdate = true;
   await say('Planting trees and flowers', 0.56); const flora = buildFlora(world, scene, shadowScene);
@@ -118,7 +119,7 @@ async function boot() {
   function render() {
     const T = fit(), redraw = render.all || T.every === 1 || beat++ % T.every === 0;
     U.uTime.value = S.t; U.uLamp.value.w = (S.t * 0.5) % 6.283185; U.uCam.value.copy(cam.position); U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H; U.uVan.value.set(drive.x, drive.z, drive.v); U.uBeam.value.set(drive.x, drive.z, Math.sin(drive.yaw), Math.cos(drive.yaw)); U.uVanY.value = drive.y; U.uHonk.value.w = S.honk; cam.getWorldDirection(V); const r = S.view === 8 && S.playing ? 88 : 62; focus.set(cam.position.x + V.x * r * 0.66, 0, cam.position.z + V.z * r * 0.66); focus.y = world.heightAt(focus.x, focus.z); if (redraw) painter.aim(focus, r);
-    fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); van.detail(T.reach < 1 || (S.playing && !S.photo && (S.view === 0 || S.view === 8))); ground.update(cam.position, fr, 0.7 + 0.7 * T.reach); town.update(cam.position, T.detail); for (const s of scatters) s.update(cam.position, fr.planes, focus, r, T.reach); for (const c of flora.blades) c.material.uniforms.uMid.value.set(cam.position.x + V.x * c.lead, cam.position.z + V.z * c.lead); ground.sky.material.uniforms.uInv.value.copy(M).invert(); painter.fade.value = S.fade; renderer.info.reset(); clouds.update(S.t, cam.position, render.all || Math.abs(render.h - S.hourNow) > 0.5, !redraw && T.every > 1); render.all = false; if (S.hour === S.hourNow) render.h = S.hourNow; painter.render(scene, shadowScene, cam, redraw);
+    fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); van.detail(T.reach < 1 || (S.playing && !S.photo && (S.view === 0 || S.view === 8))); ground.update(cam.position, fr, 0.7 + 0.7 * T.reach); town.update(cam.position, T.detail); for (const s of scatters) s.update(cam.position, fr.planes, focus, r, T.reach); for (const c of flora.blades) c.material.uniforms.uMid.value.set(cam.position.x + V.x * c.lead, cam.position.z + V.z * c.lead); ground.sky.material.uniforms.uInv.value.copy(M).invert(); painter.fade.value = S.fade; renderer.info.reset(); hills.update(); clouds.update(S.t, cam.position, render.all || Math.abs(render.h - S.hourNow) > 0.5, !redraw && T.every > 1); render.all = false; if (S.hour === S.hourNow) render.h = S.hourNow; painter.render(scene, shadowScene, cam, redraw);
   }
   function tick(dt, forced, blind) {
     const i = forced ? { steer: 0, gas: 0, brake: 0, hand: 0, lookX: 0, lookY: 0, ...forced } : input.read(); S.t += dt; sea.t = S.t; S.honk += dt; S.fade = Math.max(0, S.fade - dt * 1.6); input.lastHand = i.hand;

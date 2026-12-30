@@ -11,7 +11,7 @@ uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam; // va
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
-uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap;
+uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
 bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
@@ -30,6 +30,10 @@ vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // he
 float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
 ${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
+/* shade of the land itself: how high the shadow of the hills reaches at this spot, and how far away the hill is that throws it */
+float hillShade(vec3 p) { vec2 k = textureLod(uHill, p.xz / ${SIZE}. + .5, 0.).rg; float w = .5 + k.g * 14., d = textureLod(uDab, (p.xz + p.y * .6) / 23., 0.).r - .5; return smoothstep(-w, w, p.y + .4 - k.r + d * (1. + k.g * 22.)); }
+/* the air over far water, along a level direction: gold under a low sun, blue everywhere else */
+vec3 seaAir(vec2 d) { float w = clamp((uSkyLow.r - uSkyLow.b) * 2.2, 0., 1.) * (1. - uNight), s = pow(clamp(dot(normalize(d + 1e-4), normalize(uSun.xz + 1e-4)) * .5 + .5, 0., 1.), 2.5); return mix(uAir, mix(uSkyMid, uSkyTop, .30) * vec3(1.02, 1., 1.02), .78 * w * (1. - s)); }
 float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.03, .5, cloudT(p))); }
 `;
 
@@ -50,12 +54,12 @@ vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { if (uGlow < .3) return c; c = 
 float sunShadow(vec3 w, vec3 n) {
   vec4 c = uShadowMat * vec4(w + n * .12, 1.);
   vec2 far = abs(c.xy - .5) * 2.; float edge = max(far.x, far.y);
-  if (edge > .99 || c.z > 1.) return 1.;
+  float hill = hillShade(w); if (edge > .99 || c.z > 1. || hill < .01) return hill;
   c.xy += (texture(uDab, (w.xz + w.y * .4) / 4.).rg - .5) * .0016;
   float s = 0.; const float T = 1.3 / 2048.;
   s += texture(uShadowTex, vec3(c.xy + vec2(-T, -T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(T * .4, -T), c.z));
   s += texture(uShadowTex, vec3(c.xy + vec2(T, T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(-T * .4, T), c.z));
-  return mix(smoothstep(.1, .9, s * .25), 1., smoothstep(.85, .99, edge));
+  return min(hill, mix(smoothstep(.1, .9, s * .25), 1., smoothstep(.85, .99, edge)));
 }
 // Dabs on the plane that suits the face best. r,g: two tones, b: pigment rims, a: bristles
 vec4 dabsOn(vec3 p, vec3 n, float m) { vec3 a = abs(n); vec2 q = a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy; return texture(uDab, q / m); }
