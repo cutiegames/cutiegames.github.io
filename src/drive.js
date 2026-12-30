@@ -1,9 +1,10 @@
 // Driving that forgives: grippy on asphalt, soft on sand, never punishing.
 import { clamp, lerp, damp, wrapPi, smooth } from './util.js';
 import { ROAD_HALF } from './world.js';
+const BASE = 2.4, HOLD = 8.5; // metres between the axles, and the sideways pull (m/s2) the tyres hold on asphalt
 export class Drive {
   constructor(world, nav) { this.nav = nav; this.way = null; this.w = world; this.x = 0; this.z = 0; this.y = 0; this.yaw = 0; this.v = 0; this.vy = 0; this.side = 0; this.steer = 0; this.pitch = 0; this.roll = 0; this.air = false; this.bounce = 0; this.spin = 0; this.wet = 0; this.surface = 'road'; this.auto = false; this.bump = 0; this.km = 0; this.dir = 1; }
-  placeOnRoad(road, i, dir = 1) { const [tx, tz] = road.tan(i), o = road.lane ? 0 : 2.1 * (road.oneWay ? (dir = road.oneWay) * 0.2 : dir); this.x = road.x[i] - tz * o; this.z = road.z[i] + tx * o; this.yaw = Math.atan2(tx * dir, tz * dir); this.v = this.side = this.vy = 0; this.y = this.w.heightAt(this.x, this.z); this.air = false; this.dir = dir; if (this.way && !this.way.goal) this.way = null; }
+  placeOnRoad(road, i, dir = 1) { const [tx, tz] = road.tan(i), o = road.lane ? 0 : 2.1 * (road.oneWay ? (dir = road.oneWay) * 0.2 : dir); this.x = road.x[i] - tz * o; this.z = road.z[i] + tx * o; this.yaw = Math.atan2(tx * dir, tz * dir); this.v = this.side = this.vy = this.steer = this.want = this.hold = this.rate = this.wheel = 0; this.y = this.w.heightAt(this.x, this.z); this.air = false; this.dir = dir; if (this.way && !this.way.goal) this.way = null; }
   reset() { const n = this.w.nearestRoad(this.x, this.z), [tx, tz] = n.road.tan(n.i); this.placeOnRoad(n.road, n.i, Math.sin(this.yaw) * tx + Math.cos(this.yaw) * tz >= 0 ? 1 : -1); }
   /** Drives the planned way down the right-hand lane; without a plan it picks a far village and goes there. */
   pilot(dt) {
@@ -25,12 +26,13 @@ export class Drive {
     const rd = w.roadDistAt(this.x, this.z), h0 = w.heightAt(this.x, this.z), lake = Math.hypot(this.x - w.lake.x, this.z - w.lake.z) < 62, sea = lake ? w.lake.level : 0, depth = sea - h0; this.wet = depth; this.surface = depth > 0.05 ? 'water' : rd < ROAD_HALF + 0.4 || w.laneDistAt(this.x, this.z) < 2.7 ? 'road' : h0 < 2.8 ? 'sand' : 'grass';
     const grip = { road: 1, sand: 0.72, grass: 0.82, water: 0.6 }[this.surface], top = { road: 27, sand: 18, grass: 19, water: 7 }[this.surface] - (rd > 7 && this.surface === 'road' ? 13 : 0);
     const sp = Math.abs(this.v);
-    // The wheel turns at the speed of a pair of paws: a stick is followed closely, a key (all or nothing) winds the wheel up bit by bit.
-    if (this.auto) this.steer = damp(this.steer, steer, 7, dt); else { const back = Math.abs(steer) < Math.abs(this.want || 0) || steer * (this.want || 0) < 0, pace = input.stick ? 6.5 : back ? 5 : lerp(3.4, 2.0, smooth(5, 24, sp)); this.want = (this.want || 0) + clamp(steer - (this.want || 0), -pace * dt, pace * dt); this.steer = damp(this.steer, this.want, input.stick ? 13 : 10, dt); }
+    // Steering as in a real car. The front wheels can turn 34 degrees at walking pace, but only as far as the tyres can hold at speed,
+    // so the same push is a tight turn in a lane and a long bend on the open road. The wheel has some weight: it glides to where it is asked to go.
+    const lock = Math.min(0.6, Math.atan((BASE * HOLD * (0.55 + 0.45 * grip)) / Math.max(sp * sp, 1))); if (this.auto) { this.steer = this.want = this.hold = damp(this.steer, steer, 7, dt); } else { const k = this.want || 0, back = Math.abs(steer) < Math.abs(k) || steer * k < 0; this.want = input.stick ? damp(k, steer, 12, dt) : k + clamp(steer - k, -(back ? 4 : 1.9) * dt, (back ? 4 : 1.9) * dt); this.hold = damp(this.hold || 0, this.want, 12, dt); this.steer = this.hold; } this.wheel = this.steer * (this.auto ? lerp(0.48, 0.14, smooth(3, 18, sp)) : lock);
     if (!this.air) {
       if (gas > 0) this.v += gas * (this.v < 0 ? 16 : 8.8 * grip * Math.max(0, 1 - this.v / top)) * dt; if (brake > 0) this.v += this.v > 0.4 ? -brake * 19 * dt : -brake * 6 * Math.max(0, 1 + this.v / 7) * dt;
       const e = 1.6, gr = (w.heightAt(this.x + Math.sin(this.yaw) * e, this.z + Math.cos(this.yaw) * e) - w.heightAt(this.x - Math.sin(this.yaw) * e, this.z - Math.cos(this.yaw) * e)) / (2 * e); this.v -= clamp(gr, -0.8, 1.4) * (gr > 0.55 && this.surface !== 'road' ? 13 : 4.2) * dt; const drag = (gas || brake ? 0.08 : 0.42) + (this.surface === 'water' ? 0.75 : 0) + (sp > top ? 0.9 : 0) + (hand ? 1.7 : 0); this.v *= Math.exp(-drag * dt); if (!gas && !brake && sp < 0.35 && Math.abs(gr) < 0.12) this.v *= Math.exp(-6 * dt);
-      const rate = this.steer * (sp < 0.2 ? 0 : 1) * Math.sign(this.v) * lerp(1.75, 0.72, smooth(4, 26, sp)) * smooth(0, 4.5, sp) * (hand ? 1.45 : 1); this.yaw += rate * dt; this.side = damp(this.side, -rate * sp * (hand ? 0.42 : 0.05 / grip), hand ? 3 : 7, dt);
+      const ask = this.auto ? this.steer * (sp < 0.2 ? 0 : 1) * Math.sign(this.v) * lerp(1.75, 0.72, smooth(4, 26, sp)) * smooth(0, 4.5, sp) : (this.v * Math.tan(this.wheel) * (hand ? 1.7 : 1)) / BASE, rate = (this.rate = this.auto ? ask : damp(this.rate || 0, ask, 14, dt)); this.yaw += rate * dt; this.side = damp(this.side, -rate * sp * (hand ? 0.42 : 0.05 / grip), hand ? 3 : 7, dt);
     }
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let nx = this.x + (s * this.v + c * this.side) * dt, nz = this.z + (c * this.v - s * this.side) * dt;
     // walls and trunks: slide along, lose a little speed
