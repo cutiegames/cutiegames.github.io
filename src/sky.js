@@ -2,7 +2,8 @@
 // whole sky, and once more from the sun into a map of their shadows, which the ground, the sea and the god rays all read.
 import { THREE, U, pass, draw } from './engine.js';
 import { rng } from './util.js';
-const BASE = 430, TOP = 850, MID = 520, WIND = [5.4, 2.6], SPAN = 3200, FARC = 11000, WRAP = 9600, HN = 512;
+const TAU = Math.PI * 2;
+const BASE = 430, TOP = 960, MID = 520, WIND = [5.4, 2.6], SPAN = 3200, FARC = 11000, WRAP = 9600, HN = 512;
 export const CLOUDS = /* glsl */ `
 uniform sampler2D uPanA, uPanB; uniform vec4 uPanOA, uPanOB; uniform float uPanMix; // origin xyz, time
 vec2 panUv(vec3 d) { return vec2(atan(d.x, -d.z) / TAU + .5, pow(sat(asin(clamp(d.y, 0., 1.)) / 1.5708), .6)); }
@@ -20,10 +21,16 @@ void main() { vec3 p = vec3(vUv, uZ), w = p + .02 * vec3(sin(TAU * (p.y * 2. + p
 /** Where the heaps stand: every cloud is a crowd of domes on one flat base. Red: height, green: steepness, blue: metres to the nearest cloud. */
 function heaps() {
   const R = rng(41), H = new Float32Array(HN * HN), C = WRAP / HN, clouds = [];
-  const kinds = [[14, 460, 330], [30, 290, 200], [54, 150, 95]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
+  const kinds = [[13, 470, 520], [28, 290, 300], [58, 145, 130]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
     const turn = 0.45 + (R() - 0.5) * 1.2, ca = Math.cos(turn), sa = Math.sin(turn), m = size > 500 ? 26 : size > 300 ? 15 : 7, th = tall * (0.75 + R() * 0.5), px = (R() - 0.5) * 0.5, lean = 0.55 + R() * 0.25;
-    for (let q = 0; q < m; q++) { const a = q * 2.4 + R() * 0.8, e = q === 0 ? 0 : Math.sqrt((q + R() * 0.5) / m) * 0.92, ex = Math.cos(a) * e, ez = Math.sin(a) * e * lean, near = Math.max(0, 1 - Math.hypot(ex - px, ez) * 0.95), rr = r * (0.20 + 0.20 * R() + 0.14 * near), cy = th * Math.pow(near, 1.15) * (0.45 + 0.75 * R()) - rr * 0.12, ry = rr * 0.92, lx = x + (ex * ca - ez * sa) * r, lz = z + (ex * sa + ez * ca) * r, w = Math.ceil(rr / C) + 1, i0 = Math.round(lx / C), j0 = Math.round(lz / C);
-      for (let j = j0 - w; j <= j0 + w; j++) for (let i = i0 - w; i <= i0 + w; i++) { const d = Math.hypot(i * C - lx, j * C - lz) / rr; if (d >= 1) continue; const o = (((j % HN) + HN) % HN) * HN + (((i % HN) + HN) % HN), y = Math.max(cy, 0) * Math.min(1, (1 - d) * 6) + ry * Math.sqrt(1 - d * d); H[o] = Math.max(H[o], Math.min(y, TOP - BASE - 25)); } } }
+    // one head on the heap: a dome of radius rr whose crown stands top metres above the base
+    const head = (ex, ez, rr, top) => { const lx = x + (ex * ca - ez * sa) * r, lz = z + (ex * sa + ez * ca) * r, w = Math.ceil(rr / C) + 1, i0 = Math.round(lx / C), j0 = Math.round(lz / C), ry = Math.min(rr * 0.95, top), cy = top - ry;
+      for (let j = j0 - w; j <= j0 + w; j++) for (let i = i0 - w; i <= i0 + w; i++) { const d = Math.hypot(i * C - lx, j * C - lz) / rr; if (d >= 1) continue; const o = (((j % HN) + HN) % HN) * HN + (((i % HN) + HN) % HN), y = cy * Math.min(1, (1 - d) * 6) + ry * Math.sqrt(1 - d * d); H[o] = Math.max(H[o], Math.min(y, TOP - BASE - 25)); } };
+    // a broad low body, a summit (often with a lower twin) and turrets that step down from it, each with smaller heads at its shoulders
+    const twin = R() < 0.6, tx = -px * 1.3 + (R() - 0.5) * 0.7, tz = (R() - 0.5) * 0.4, second = 0.5 + R() * 0.35, steep = 0.6 + R() * 0.7;
+    for (let q = 0; q < m; q++) { const a = q * 2.4 + R() * 0.8, e = q === 0 ? 0 : Math.sqrt((q + R() * 0.5) / m) * 0.92, ex = q ? Math.cos(a) * e : px, ez = q ? Math.sin(a) * e * lean : 0, far = Math.min(1, Math.hypot(ex - px, ez) / 1.15), off = twin ? Math.min(1, Math.hypot(ex - tx, ez - tz) / 0.62) : 1;
+      const roof = Math.max(Math.pow(1 - far * far, 1 + steep), second * Math.pow(1 - off * off, steep)), rr = r * (0.18 + 0.10 * R() + 0.12 * (1 - far)), top = Math.max(rr * 0.55, th * roof * (q ? 0.62 + 0.42 * R() : 1)); head(ex, ez, rr, top);
+      if (top > rr * 0.9) for (let k = 0; k < 3; k++) { const b = R() * TAU, s = rr * (0.42 + R() * 0.22); head(ex + Math.cos(b) * rr * 0.72 / r, ez + Math.sin(b) * rr * 0.72 / r, s, top * (0.70 + R() * 0.24)); } } }
   const D = new Float32Array(HN * HN); for (let o = 0; o < D.length; o++) D[o] = H[o] > 0 ? 0 : 1e4; const at = (i, j) => ((j + HN) % HN) * HN + ((i + HN) % HN);
   for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i - 1, j)] + C, D[at(i, j - 1)] + C, D[at(i - 1, j - 1)] + C * 1.41, D[at(i + 1, j - 1)] + C * 1.41); } for (let j = HN - 1; j >= 0; j--) for (let i = HN - 1; i >= 0; i--) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i + 1, j)] + C, D[at(i, j + 1)] + C, D[at(i + 1, j + 1)] + C * 1.41, D[at(i - 1, j + 1)] + C * 1.41); } }
   const out = new Uint16Array(HN * HN * 4), h = THREE.DataUtils.toHalfFloat; for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j), sx = (H[at(i + 1, j)] - H[at(i - 1, j)]) / (2 * C), sz = (H[at(i, j + 1)] - H[at(i, j - 1)]) / (2 * C); out[o * 4] = h(H[o]); out[o * 4 + 1] = h(Math.min(Math.hypot(sx, sz), 6)); out[o * 4 + 2] = h(Math.min(D[o], 3000)); out[o * 4 + 3] = h(1); }
@@ -43,29 +50,35 @@ in vec2 vUv; out vec4 o; uniform vec3 uFrom;
 void main() {
   float az = (vUv.x - .5) * TAU, el = pow(vUv.y, 1. / .6) * 1.5708; vec3 d = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)); if (d.y < .012) { o = vec4(.6, .5, 1., 0.); return; }
   float t0 = (${BASE}. - uFrom.y) / d.y, t1 = min((${TOP}. - uFrom.y) / d.y, ${FARC}.); if (t0 > ${FARC}.) { o = vec4(.6, .5, 1., 0.); return; }
-  float t = t0 + 14. * h12(gl_FragCoord.xy), T = 1., li = 0., hi = 0., fa = 0.; vec3 L = normalize(vec3(uSun.x, max(uSun.y, .22), uSun.z));
+  float t = t0 + 14. * h12(gl_FragCoord.xy), T = 1., li = 0., hi = 0., fa = 0.; bool met = false; vec3 L = normalize(vec3(uSun.x, max(uSun.y, .22), uSun.z)), free = normalize(L - d + vec3(0., .6, 0.));
   for (int i = 0; i < 56 && t < t1; i++) { vec3 p = uFrom + d * t; float s = heap(p, true), sk = skin, v = sat(s / 26.), st = clamp(t * .009, 14., 80.);
+    if (T == 1. && s > 5. && !met) { met = true; t = max(t - s * .95, t0); continue; } /* overshot: step back to the skin, so that neighbours meet it at the same depth */
     if (v > .01) { float a = 1. - exp(-v * st * .045), q = 0.; q += vapour(p + L * 14., true) * 20.; q += vapour(p + L * 38., true) * 30.; q += vapour(p + L * 84., false) * 58.; q += vapour(p + L * 170., false) * 100.;
-      float hh = (p.y - ${BASE}.) / ${TOP - BASE}., low = smoothstep(0., .30, hh), lit = exp(-q * .020) * .80 + exp(-q * .0045) * .20; lit = lit * (.74 + .16 * low) + .10 * low + .10 * hh ; lit += (sk - .62) * (.30 + .30 * (1. - lit)); li += T * a * lit; hi += T * a * hh; fa += T * a * t; T *= 1. - a; if (T < .02) break; t += st; }
+      float hh = (p.y - ${BASE}.) / ${TOP - BASE}., low = smoothstep(0., .30, hh);
+      float nook = sat(-heap(p + free * 55., false) / 55.), build = mix(.50, 1.12, 1. - exp(-max(s, 0.) * .07)), fold = smoothstep(.36, .80, sk);
+      float sun = exp(-q * .022) * .66 + exp(-q * .0060) * .34, sky = mix(.45, 1., nook) * mix(.55, 1., low);
+      float lit = sun * mix(1., build, .75) * mix(.52, 1.06, nook) * mix(.55, 1.06, fold) * .80 + sky * mix(.70, 1.05, fold) * .16 + (1. - low) * .07 * smoothstep(.40, .80, texture(uVol, p / 620.).r); /* light off the sea finds the bulges of the flat base */ li += T * a * lit; hi += T * a * hh; fa += T * a * t; T *= 1. - a; if (T < .02) break; t += st; }
     else t += max(st * .8, -s * .8); }
   float A = 1. - T, k = max(A, .001); fa /= k; o = vec4(li / k, hi / k, sat(fa / 9000.), A * smoothstep(${FARC}., 5500., fa)); if (A < .004) o = vec4(.7, .5, .5, 0.); }`;
-const SHADE = FIELD + /* glsl */ `in vec2 vUv; out vec4 o; void main() { vec2 g = (vUv - .5) * ${SPAN}.; vec2 k = uSun.xz / max(uSun.y, .3); float s = 0.; for (int i = 0; i < 8; i++) { float y = ${BASE}. + (float(i) + .4) * 48.; s += vapour(vec3(g + k * y, y).xzy, false); } o = vec4(exp(-s * 1.3)); }`;
+const SHADE = FIELD + /* glsl */ `in vec2 vUv; out vec4 o; void main() { vec2 g = (vUv - .5) * ${SPAN}.; vec2 k = uSun.xz / max(uSun.y, .3); float s = 0.; for (int i = 0; i < 8; i++) { float y = ${BASE}. + (float(i) + .4) * ${(TOP - BASE) / 8}; s += vapour(vec3(g + k * y, y).xzy, false); } o = vec4(exp(-s * 1.3)); }`;
 export const SHADOWSPAN = SPAN;
 
 export class Clouds {
   constructor(r, still) {
     this.r = r; const L = THREE.LinearFilter, n = 80, vol = new THREE.WebGL3DRenderTarget(n, n, n, { depthBuffer: false }); vol.texture.wrapS = vol.texture.wrapT = vol.texture.wrapR = THREE.RepeatWrapping; vol.texture.minFilter = vol.texture.magFilter = L; const mk = pass(NOISE3, { uZ: { value: 0 } });
     for (let z = 0; z < n; z++) { mk.uniforms.uZ.value = (z + 0.5) / n; draw(r, mk, vol, z); }
-    [this.w, this.h] = still ? [1536, 384] : [3072, 768]; this.nx = 8; this.ny = 6; const o = { depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: L, magFilter: L };
+    [this.w, this.h] = still ? [2304, 576] : [3072, 768]; this.nx = 8; this.ny = 6; const o = { depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: L, magFilter: L };
     this.p = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(this.w, this.h, o)); this.o = [0, 1, 2].map(() => new THREE.Vector4()); this.t = { value: 0 }; this.from = { value: new THREE.Vector3() }; const v = { value: vol.texture }, hp = { value: heaps() };
     this.pan = pass(PAN, { uVol: v, uHeap: hp, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uHeap: hp, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true;
   }
+  /** A smaller picture of the sky for slower cards. */
+  size(w) { if (this.w === w) return; this.w = w; this.h = w / 4; for (const p of this.p) p.setSize(w, w / 4); this.full = true; }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
   update(time, cam, all, skip) {
-    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14) all = true; /* carried somewhere else: paint it anew */ if (skip && !all) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
-    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : 1; q--;) { if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.o[2].set(cam.x, cam.y, cam.z, time); }
+    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
+    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? 6 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.o[2].set(cam.x, cam.y, cam.z, time); }
       const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = this.w / this.nx, h = this.h / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); this.k++; }
       if (this.k === N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }
-    this.full = false; U.uPanMix.value = all ? 1 : this.k / N;
+    if (all) this.rush = 0; this.full = false; U.uPanMix.value = all ? 1 : this.k / N;
   }
 }

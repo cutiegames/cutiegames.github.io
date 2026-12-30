@@ -53,3 +53,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ```
+
+The small hash functions in the shaders follow "Hash without Sine" by David Hoskins (MIT, 2014).
+Ideas for the clouds (no code copied): [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin (MIT) and [Vitrine](https://github.com/felixpy/vitrine) by Felix Yang (MIT).

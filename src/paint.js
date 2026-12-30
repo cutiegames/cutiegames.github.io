@@ -92,7 +92,7 @@ vec3 skyWash(float h) { vec3 c = mix(uSkyLow, mix(uSkyLow, uSkyMid, .55), smooth
 // Cloud paint: violet-grey undersides, a warm body and thick cream where the sun lands.
 vec3 cloudPaint(vec4 k, float s, float wob, float wide) {
   float v = k.r + wob; vec3 low = mix(vec3(.70, .75, .87), uShade * 1.12, .5), mid = mix(vec3(.86, .885, .94), uSunCol * vec3(.94, .90, .95), .5 + .35 * uGlow), top = mix(vec3(1., .985, .95), uSunCol * vec3(1.06, 1.02, 1.), .55 + .4 * uGlow);
-  vec3 c = mix(low, mix(low, mid, .6), smoothstep(.16, .30, v)); c = mix(c, mid, smoothstep(.34, .46, v)); c = mix(c, top, smoothstep(.54, .72, v)); c = mix(c, top * 1.03, smoothstep(.80, .92, v));
+  low = mix(low * vec3(.90, .92, .97), low, smoothstep(.05, .5, k.g)); vec3 c = mix(low, mix(low, mid, .5), smoothstep(.13, .20, v)); c = mix(c, mid * vec3(.95, .95, .98), smoothstep(.25, .33, v)); c = mix(c, mix(mid, top, .6), smoothstep(.39, .47, v)); c = mix(c, top, smoothstep(.55, .68, v));
   c = mix(c, c * mix(vec3(.96, .95, 1.), vec3(1.03, 1.01, .97), smoothstep(.4, .6, wide)), .8); c += uSunCol * vec3(1., .85, .6) * .28 * pow(s, 7.) * (1. - k.a * .5); return mix(c, mix(uSkyLow, uAir, .4), smoothstep(.25, 1., k.b) * .75); }
 vec3 skySoft(vec3 d) { float h = max(d.y, 0.), s = sat(dot(d, uSun)); d.y = max(d.y, .03); vec4 k = cloudsAt(normalize(d), vec2(0.)); return mix(skyWash(h), cloudPaint(k, s, 0., .5), k.a) + uSunCol * vec3(.16, .12, .05) * pow(s, 10.); }`;
 
@@ -128,9 +128,12 @@ export function waterMaterial(lake) {
       c = mix(c, c * vec3(.74, .84, .90), smoothstep(.07, .12, ruf) * .55 * away_); c = mix(c, c * vec3(.80, .88, .93), smoothstep(.22, .28, ruf) * .5 * away_); c = mix(c, mix(c, uSkyMid * vec3(.80, .98, 1.02), .42), calm * away_ * .75); }
     // sky on the water at low angles
     float fr = pow(1. - max(dot(V, wn), 0.), 4.5); vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), wn, .55))); R.y = abs(R.y) + .03; vec3 sky = skySoft(normalize(R)); vec4 st = vec4(r2.r * .5 + r3.r * .5, r2.g * .5 + r3.g * .5, 0., 0.);
-    float far_ = smoothstep(120., 900., dist), warm = sat((uSkyLow.r - uSkyLow.b) * 2.2); sky = mix(sky, uSkyTop * vec3(.75, .95, 1.05), .30 * (1. - .8 * warm * far_)); sky = mix(sky, mix(uSkyLow, uSunCol, .25) * vec3(1.0, .93, .92), warm * far_ * .6); c = mix(c, sky, sat(fr * (1.05 + .5 * far_ * warm)) * mix(.62, .80, far_ * warm) * smoothstep(.12, .5, fr * .6 + r2.g * .5 + r1.g * .15) * smoothstep(.04, .5, d)); c *= mix(mix(vec3(.90, .93, .95), uShade, .42), uSunCol, sh);
+    float far_ = smoothstep(120., 900., dist), warm = sat((uSkyLow.r - uSkyLow.b) * 2.2); sky = mix(sky, uSkyTop * vec3(.75, .95, 1.05), .30 * (1. - .8 * warm * far_)); sky = mix(sky, mix(uSkyLow, uSunCol, .25) * vec3(1.0, .93, .92), warm * far_ * .6); c = mix(c, sky, sat(fr * (1.05 + .5 * far_ * warm)) * mix(.62, .80, far_ * warm) * smoothstep(.12, .5, fr * .6 + r2.g * .5 + r1.g * .15) * smoothstep(.04, .5, d)); vec3 beam = mix(uSunCol, mix(vec3(dot(uSunCol, vec3(.33))), uSkyMid * vec3(1.05, .98, 1.02), .5), warm * .62); c *= mix(mix(mix(vec3(.90, .93, .95), uShade, .42), beam, warm * .35), beam, sh); // a low sun gilds the sea by its reflection, it does not turn the water brown
     // the sun's road
     vec3 H = normalize(V + uSun); float gl = pow(max(dot(normalize(vec3(-g2.x * 1.3 + (r1.g - .5) * .45, 1., -g2.y * 1.3 + (r1.r - .5) * .45)), H), 0.), 110.); c = mix(c, uSunCol * vec3(1.02, .99, .90), smoothstep(.35, .6, gl) * .8 * sh * smoothstep(.2, 1., d));
+    float lost = mix(.0035, .050, smoothstep(.3, 14., px)) * mix(.55, 1.35, gust); vec2 tilt = H.xz / max(H.y, .05) + g2 * .6;
+    float road = exp(-dot(tilt, tilt) / (2. * lost)), torn = (r2.r - .5) * .55 * midW + (r3.r - .5) * .75 + (gust - .5) * .5; road = smoothstep(.30, .42, road + torn * (1. - road * .6)) * .55 + smoothstep(.62, .74, road + torn * .8) * .45;
+    c = mix(c, uSunCol * vec3(1.03, .99, .88), road * smoothstep(40., 260., dist) * mix(.22, .85, sh) * open);
     // foam: a lace at the edge, combers behind it, a collar round the cliffs
     vec4 lace = texture(uCell, (p + (nz.rg - .5) * 5.) / 21.), lace2 = texture(uCell, p.yx / 9. + uTime * .004); float holes = smoothstep(.34, .10, lace.r) * .7 + smoothstep(.3, .06, lace2.r) * .4 + (dab.r - .5) * .3;
     ${lake ? 'float foam = smoothstep(.35, .1, shore) * .5;' : /* glsl */ `
@@ -154,7 +157,7 @@ export function skyMaterial() {
     float s = sat(dot(d, uSun)); c += uSunCol * vec3(1., .82, .5) * (.26 * pow(s, 9.) + .24 * pow(s, 60.)); c = mix(c, uSunCol * vec3(1.04, 1.02, .93), smoothstep(.9987, .9992, s + band * .0006));
     float cov = 0.; if (el > .5) { // brush marks belong to the clouds: they drift and turn with them
       vec3 P = uCam + d * min((510. - uCam.y) / max(d.y, .012), 9000.); vec2 g = panUv(panDir(P, uPanOB)) * vec2(1., .30); vec4 d1 = textureLod(uDab, g * 26., 1.), d2 = textureLod(uDab, g * 70., 1.), n1 = textureLod(uNoise, g * 13., 0.);
-      vec2 jog = (d1.rg - .5) * vec2(.0022, .0045) + (d2.rg - .5) * vec2(.0008, .0016); vec4 k = cloudsAt(d, jog); k.a = mix(k.a, smoothstep(.25, .60, k.a + (d1.g - .5) * .22 + (d2.r - .5) * .1), .85) * smoothstep(.5, 4., el); cov = k.a;
+      vec2 jog = (d1.rg - .5) * vec2(.0012, .0045) + (d2.rg - .5) * vec2(.0004, .0016); vec4 k = cloudsAt(d, jog); k.a = mix(k.a, smoothstep(.25, .60, k.a + (d1.g - .5) * .22 + (d2.r - .5) * .1), .85) * smoothstep(.5, 4., el); cov = k.a;
       c = mix(c, cloudPaint(k, s, (d1.r - .5) * .11 + (d2.g - .5) * .05, n1.r), k.a); }
     // other islands, far away
     float r1 = 1.6 * smoothstep(.5, .75, textureLod(uNoise, vec2(az / 180., .31), 1.).g) * (1. + .5 * textureLod(uNoise, vec2(az / 24., .7), 0.).r) , r2 = 2.6 * smoothstep(.55, .78, textureLod(uNoise, vec2(az / 360. + .4, .62), 1.).r) * (.7 + .7 * textureLod(uNoise, vec2(az / 36., .2), 0.).g);
