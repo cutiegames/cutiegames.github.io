@@ -10,7 +10,7 @@ uniform float uTime, uGlow, uPx;
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
-uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH;
+uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -22,6 +22,7 @@ float groundAt(vec2 p) {
   return mix(mix(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r, f.x), f.y);
 }
 vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // height, slope x, slope z, metres to the road
+float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
 // Reach of the sea on the sand: every wave runs up a little differently along the shore.
 float swash(vec2 p, float t) {
@@ -29,7 +30,12 @@ float swash(vec2 p, float t) {
   float run = smoothstep(0., .32, w) * (1. - smoothstep(.36, 1., w));
   return .02 + .30 * run * (.6 + .5 * textureLod(uNoise, p / 47. + floor(k) * .17, 1.).g);
 }
-float cloudShade(vec2 p) { return 1. - .24 * smoothstep(.53, .68, textureLod(uNoise, (p + uTime * vec2(2.2, 1.1)) / 520., 1.).g); }
+// Swell: height and slope of the open sea. The same sums run in util.js for the boats.
+vec3 swell(vec2 p, float t) { vec3 r = vec3(0.); p += (textureLod(uNoise, p / 190., 2.).rg - .5) * 34.;
+  const vec4 W[4] = vec4[4](vec4(.150, .085, .36, .95), vec4(.255, .190, .20, 1.45), vec4(.31, -.27, .12, 1.8), vec4(.62, .50, .075, 2.55));
+  for (int i = 0; i < 4; i++) { float a = dot(p, W[i].xy) - t * W[i].w, s = sin(a); r.x += W[i].z * (s - .28 * cos(2. * a)); r.yz += W[i].z * W[i].xy * (cos(a) + .56 * sin(2. * a)); } return r; }
+float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
+float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.1, .8, cloudT(p))); }
 `;
 
 export const FRAG = /* glsl */ `
@@ -44,7 +50,7 @@ float sunShadow(vec3 w, vec3 n) {
   vec4 c = uShadowMat * vec4(w + n * .12, 1.);
   vec2 far = abs(c.xy - .5) * 2.; float edge = max(far.x, far.y);
   if (edge > .99 || c.z > 1.) return 1.;
-  c.xy += (texture(uDab, (w.xz + w.y * .4) / 4.).rg - .5) * .0022;
+  c.xy += (texture(uDab, (w.xz + w.y * .4) / 4.).rg - .5) * .0016;
   float s = 0.; const float T = 1.3 / 2048.;
   s += texture(uShadowTex, vec3(c.xy + vec2(-T, -T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(T * .4, -T), c.z));
   s += texture(uShadowTex, vec3(c.xy + vec2(T, T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(-T * .4, T), c.z));

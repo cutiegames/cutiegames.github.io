@@ -44,7 +44,7 @@ export function bakeTextures(renderer) {
     const m = new THREE.Mesh(g, material(DAB_VS, DAB_FS, { raw: true, uniforms: { uCh: { value: 0 } }, depthTest: false, blending: THREE.NormalBlending, transparent: true, side: THREE.DoubleSide })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); const t = target(1024, 1024, { generateMipmaps: false, minFilter: THREE.LinearFilter });
     renderer.setRenderTarget(t); renderer.setClearColor(0x808080, 1); renderer.clear(); renderer.autoClear = false; renderer.render(s, cam); renderer.autoClear = true; return t.texture; };
   const A = layer(11), B = layer(29); U.uDab.value = bake(MERGE, 1024, { uA: { value: A }, uB: { value: B } });
-  U.uLeaf.value = leaves(); U.uCloud.value = clouds(renderer);
+  U.uLeaf.value = leaves();
 }
 
 // Four sprays of foliage, drawn by hand (almost): broad leaves, thin leaves, blossoms, needles. r: tone, g: petal, a: cover

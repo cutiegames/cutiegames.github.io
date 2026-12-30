@@ -24,3 +24,7 @@ export function noise(x, y) {
 }
 export function fbm(x, y, oct = 4) { let s = 0, a = 0.5; for (let i = 0; i < oct; i++) { s += a * noise(x, y); x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; a *= 0.5; } return s; }
 export const hex = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+
+// the shader's swell, without its slow bend (near enough for hulls)
+const WAVES = [[0.150, 0.085, 0.36, 0.95], [0.255, 0.190, 0.20, 1.45], [0.31, -0.27, 0.12, 1.8], [0.62, 0.50, 0.075, 2.55]];
+export function swell(x, z, t) { let h = 0, sx = 0, sz = 0; for (const [a, b, A, w] of WAVES) { const q = x * a + z * b - t * w; h += A * (Math.sin(q) - 0.28 * Math.cos(2 * q)); const d = A * (Math.cos(q) + 0.56 * Math.sin(2 * q)); sx += d * a; sz += d * b; } return [h, sx, sz]; }

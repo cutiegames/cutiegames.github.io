@@ -34,6 +34,6 @@ export class Drive {
     const h = w.heightAt(nx, nz), y1 = Math.max(h, sea - 0.55); if (this.air) { this.vy -= 12.5 * dt; this.y += this.vy * dt; if (this.y <= y1) { this.y = y1; this.bounce -= Math.min(0.5, -this.vy * 0.05); this.landed = -this.vy; this.vy = 0; this.air = false; this.v *= 0.93; } } else { const vy = (y1 - this.y) / Math.max(dt, 1e-3); if (this.vy > 1.5 && vy < this.vy - 5.5 && sp > 9) { this.air = true; this.y += this.vy * dt; } else if (vy < -11) { this.air = true; this.vy = -3; } else { this.vy = lerp(this.vy, clamp(vy, -10, 7), 0.35); this.y = y1; } }
     const L = 1.35, B = 0.9, hf = w.heightAt(nx + s * L, nz + c * L), hb = w.heightAt(nx - s * L, nz - c * L), hl = w.heightAt(nx + c * B, nz - s * B), hr = w.heightAt(nx - c * B, nz + s * B); if (!this.air) { this.pitch = damp(this.pitch, -Math.atan2(hf - hb, 2 * L), 9, dt); this.roll = damp(this.roll, Math.atan2(hl - hr, 2 * B), 9, dt); } else this.pitch = damp(this.pitch, 0.12, 1.2, dt);
     this.spin += this.v * dt / 0.39; const rough = this.surface === 'road' ? 0.004 : 0.02; this.bounce = damp(this.bounce, Math.sin(this.km * 1000 * 1.9) * Math.sin(this.km * 1000 * 0.73) * rough * Math.min(sp / 6, 1.5), 9, dt);
-    return (depth > 2.2 && !this.air) || Math.hypot(nx, nz) > 780;
+    return (depth > 2.2 && !this.air) || Math.abs(nx) > 1070 || Math.abs(nz) > 1070;
   }
 }

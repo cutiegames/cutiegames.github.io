@@ -1,5 +1,5 @@
 import { THREE, U } from './engine.js';
-import { buildWorld, N, coast, ROAD_HALF } from './world.js';
+import { buildWorld, N, SIZE, coast, ROAD_HALF } from './world.js';
 import { bakeTextures } from './textures.js';
 import { buildGround } from './ground.js';
 import { buildFlora } from './flora.js';
@@ -7,6 +7,7 @@ import { buildTown } from './town.js';
 import { buildLife } from './life.js';
 import { Van, PAINTS } from './van.js';
 import { Painter, NEAR, FAR } from './post.js';
+import { Clouds } from './sky.js';
 import { setHour, HOURS } from './light.js';
 import { Drive } from './drive.js';
 import { Input } from './input.js';
@@ -27,8 +28,8 @@ async function boot() {
   await say('Raising the island', 0.12); const world = buildWorld();
   await say('Making brushes', 0.3); const tex = (d, f, t, filt) => { const x = new THREE.DataTexture(d, N, N, f, t); x.minFilter = x.magFilter = filt; x.needsUpdate = true; return x; };
   U.uH.value = tex(world.heights, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter); const half = new Uint16Array(world.fieldT.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.fieldT[i]);
-  U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer);
-  const painter = new Painter(renderer), ground = buildGround(world, scene);
+  U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer);
+  const painter = new Painter(renderer), clouds = new Clouds(renderer, Q.has('still')), ground = buildGround(world, scene);
   await say('Building seven villages', 0.42); buildTown(world, scene, shadowScene);
   await say('Planting trees and flowers', 0.56); const flora = buildFlora(world, scene, shadowScene);
   await say('Waking the animals', 0.68); const life = buildLife(world, scene, shadowScene), van = new Van(scene, shadowScene), fx = new Fx(scene), scatters = [...flora.scatters, ...life.scatters];
@@ -85,7 +86,7 @@ async function boot() {
   function light(dt) { let d = S.hour - S.hourNow; if (d > 2) d -= 4; if (d < -2) d += 4; S.hourNow = Math.abs(d) < 0.002 ? S.hour : (S.hourNow + clamp(d * 1.2, -0.7, 0.7) * dt + 4) % 4; if (d || !light.once) { setHour(S.hourNow); light.once = 1; } }
   function render() {
     U.uTime.value = S.t; U.uCam.value.copy(cam.position); U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H; U.uVan.value.set(drive.x, drive.z, drive.v); U.uHonk.value.w = S.honk; cam.getWorldDirection(V); const r = S.view === 4 && S.playing ? 84 : 62; focus.set(cam.position.x + V.x * r * 0.66, 0, cam.position.z + V.z * r * 0.66); focus.y = world.heightAt(focus.x, focus.z); painter.aim(focus, r);
-    fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); ground.update(cam.position, fr); for (const s of scatters) s.update(cam.position, fr.planes, focus, r); ground.sky.material.uniforms.uInv.value.copy(M).invert(); painter.fade.value = S.fade; renderer.info.reset(); painter.render(scene, shadowScene, cam);
+    fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); ground.update(cam.position, fr); for (const s of scatters) s.update(cam.position, fr.planes, focus, r); ground.sky.material.uniforms.uInv.value.copy(M).invert(); painter.fade.value = S.fade; renderer.info.reset(); clouds.update(S.t, cam.position, render.all || Math.abs(render.h - S.hourNow) > 0.5); render.all = false; if (S.hour === S.hourNow) render.h = S.hourNow; painter.render(scene, shadowScene, cam);
   }
   function tick(dt, forced, blind) {
     const i = forced ? { steer: 0, gas: 0, brake: 0, hand: 0, lookX: 0, lookY: 0, ...forced } : input.read(); S.t += dt; S.honk += dt; S.fade = Math.max(0, S.fade - dt * 1.6); input.lastHand = i.hand;
@@ -95,10 +96,10 @@ async function boot() {
       const [mx, my] = input.look; input.look = [0, 0]; if (mx || my || i.lookX || i.lookY) { lookIdle = 0; yawOff = wrapPi(yawOff - mx); pitOff = clamp(pitOff + my, -0.45, 1.1); } else lookIdle += dt; if (input.mode === 'pad') { yawOff = damp(yawOff, -i.lookX * 2.7, 7, dt); pitOff = damp(pitOff, i.lookY * 0.75, 7, dt); } else if (lookIdle > 1.6 && Math.abs(drive.v) > 2) { yawOff = damp(yawOff, 0, 1.6, dt); pitOff = damp(pitOff, 0, 1.6, dt); }
       life.move(S.t, cam.position, dt, drive); vanPose(dt); effects(dt); const v = world.villageAt(drive.x, drive.z), inside = v && Math.hypot(v.x - drive.x, v.z - drive.z) < 74 ? v : null; if (S.playing && inside && inside !== S.village) { if (ui.arrive(inside)) { sound.chime(); input.rumble(0.3, 200); } } if (!v || inside) S.village = inside; if (S.playing && !S.top && Math.hypot(drive.x - world.lookout.x, drive.z - world.lookout.z) < 18) { S.top = 1; ui.toast('The lookout', 'you can see the whole island from here'); sound.chime(); } }
     camera(run ? dt : dt * 0.2, !S.playing); if (!blind) render(); ui.tick(dt); if ((tick.n = (tick.n || 0) + 1) % 4 === 0) ui.drawMap(drive);
-    const d = coast(cam.position.x, cam.position.z), o = clamp(((drive.z / 1600 + 0.5) * N) | 0, 0, N - 1) * N + clamp(((drive.x / 1600 + 0.5) * N) | 0, 0, N - 1); sound.update(dt, { v: drive.v, gas: S.paused ? 0 : drive.auto ? 0.4 : i.gas, time: S.t, sea: smooth(150, 6, d), forest: world.mask[o * 4 + 2] / 255, high: smooth(40, 130, drive.y), surface: drive.air ? 'air' : drive.surface, quiet: S.paused, day: 1 - U.uGlow.value });
+    const d = coast(cam.position.x, cam.position.z), o = clamp(((drive.z / SIZE + 0.5) * N) | 0, 0, N - 1) * N + clamp(((drive.x / SIZE + 0.5) * N) | 0, 0, N - 1); sound.update(dt, { v: drive.v, gas: S.paused ? 0 : drive.auto ? 0.4 : i.gas, time: S.t, sea: smooth(150, 6, d), forest: world.mask[o * 4 + 2] / 255, high: smooth(40, 130, drive.y), surface: drive.air ? 'air' : drive.surface, quiet: S.paused, day: 1 - U.uGlow.value });
   }
   await say('Letting the colours dry', 0.8); light(0); vanPose(0.016); life.move(S.t, camPos, 0, drive); camPos.y = -999; camera(0.016, true); try { await renderer.compileAsync(scene, cam); await renderer.compileAsync(shadowScene, cam); } catch { /* compiled on first use instead */ } await say('Almost there', 0.95); render(); await pause();
-  window.__game = { S, drive, world, tick, act, input, ui, renderer, cam, go, painter, size: (w, h) => { W = w; H = h; renderer.setSize(w, h, false); painter.resize(w, h); cam.aspect = w / h; }, VIEWS, camReset() { camPos.y = -999; camYaw = drive.yaw; }, free(eye, at, hour, fov = 52) { S.hour = hour; S.hourNow = hour; setHour(hour); cam.position.set(...eye); cam.lookAt(...at); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); life.move(S.t, cam.position, 0, drive); vanPose(0.016); S.fade = 0; render(); } };
+  window.__game = { S, fresh() { render.all = true; }, drive, world, tick, act, input, ui, renderer, cam, go, painter, size: (w, h) => { W = w; H = h; renderer.setSize(w, h, false); painter.resize(w, h); cam.aspect = w / h; }, VIEWS, camReset() { camPos.y = -999; camYaw = drive.yaw; }, free(eye, at, hour, fov = 52) { S.hour = hour; S.hourNow = hour; setHour(hour); cam.position.set(...eye); cam.lookAt(...at); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); life.move(S.t, cam.position, 0, drive); vanPose(0.016); S.fade = 0; render.all = true; render(); } };
   $('#veil').classList.add('gone'); setTimeout(() => ($('#veil').hidden = true), 1400); window.ready = true; if (Q.has('still')) return;
   // add #speed to the address to see frames per second
   const meter = location.hash === '#speed' && document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;left:50%;top:8px;z-index:9;font:14px monospace;background:#fff;padding:2px 6px' })); let mt = 0, mn = 0, mb = 0, cpu = 0;

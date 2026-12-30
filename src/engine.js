@@ -7,7 +7,7 @@ const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
 export const U = {
   uTime: { value: 0 }, uGlow: { value: 0 }, uPx: { value: 0.001 }, uCam: v3(), uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uShade: v3(0.7, 0.7, 0.85), uAir: v3(0.7, 0.8, 0.85),
   uSkyTop: v3(), uSkyMid: v3(), uSkyLow: v3(), uGrade: v3(1, 1, 1), uHonk: { value: new THREE.Vector4(0, 0, 0, 99) }, uVan: v3(),
-  uNoise: { value: null }, uDab: { value: null }, uCell: { value: null }, uField: { value: null }, uMask: { value: null }, uH: { value: null }, uLeaf: { value: null }, uCloud: { value: null },
+  uNoise: { value: null }, uDab: { value: null }, uCell: { value: null }, uField: { value: null }, uMask: { value: null }, uH: { value: null }, uLane: { value: null }, uCloudMap: { value: null }, uPanA: { value: null }, uPanB: { value: null }, uPanOA: { value: new THREE.Vector4() }, uPanOB: { value: new THREE.Vector4() }, uPanMix: { value: 0 }, uLeaf: { value: null },
   uShadowTex: { value: null }, uShadowMat: { value: new THREE.Matrix4() },
 };
 export function material(vs, fs, { uniforms = {}, side = THREE.FrontSide, shadow = false, defines = {}, raw = false, ...rest } = {}) {
@@ -16,7 +16,7 @@ export function material(vs, fs, { uniforms = {}, side = THREE.FrontSide, shadow
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); tri.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
 const passCam = new THREE.Camera(), passScene = new THREE.Scene(), passMesh = new THREE.Mesh(tri); passMesh.frustumCulled = false; passScene.add(passMesh);
 export function pass(fs, uniforms = {}, rest = {}) { return material(FULL_VS, fs, { uniforms, raw: true, depthTest: false, depthWrite: false, ...rest }); }
-export function draw(renderer, mat, target) { passMesh.material = mat; renderer.setRenderTarget(target); renderer.render(passScene, passCam); }
+export function draw(renderer, mat, target, layer = 0) { passMesh.material = mat; renderer.setRenderTarget(target, layer); renderer.render(passScene, passCam); }
 
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
