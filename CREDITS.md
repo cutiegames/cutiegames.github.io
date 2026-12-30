@@ -56,3 +56,4 @@ THE SOFTWARE.
 
 The small hash functions in the shaders follow "Hash without Sine" by David Hoskins (MIT, 2014).
 Ideas for the clouds (no code copied): [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin (MIT) and [Vitrine](https://github.com/felixpy/vitrine) by Felix Yang (MIT).
+- Van handling follows the ideas in Marco Monster, "Car Physics for Games" (bicycle model, slip angles, weight transfer) and the shape of the Pacejka tyre curve. No code was copied.
