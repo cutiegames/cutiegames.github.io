@@ -240,7 +240,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
   void main() {
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
-    if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float q = texture(uCell, vW.xz / 7.).r + (texture(uDab, vW.xz / 3.).r - .5) * .4; if (q > (.26 - .21 * t) * mix(.55, 1.3, smoothstep(.3, .9, e)) || e > .98 - .1 * h12(floor(vW.xz * 5.)) ) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
+    if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
     if (mat == 2.) { // fur: short strokes laid down the body
       dab = dabsOn(L * vec3(1., .42, 1.), ln, .9); vec4 f2 = dabsOn(L * vec3(1., .3, 1.), ln, .23); wob = (dab.r - .5) * .34 + (f2.g - .5) * .42 * smoothstep(16., 5., dist); c *= 1. + (dab.g - .5) * .15 + (f2.r - .5) * .26 * smoothstep(16., 5., dist);
       float rim = pow(1. - max(dot(n, V), 0.), 2.5); c = washes(c, ndl, sh, wob * .6); c += rim * .22 * uSunCol * mix(.4, 1., sh); }
