@@ -20,12 +20,13 @@ float cap(vec3 p, float n) { p *= n; vec3 i = floor(p), f = p - i; float d = 1.;
 void main() { vec3 p = vec3(vUv, uZ), w = p + .02 * vec3(sin(TAU * (p.y * 2. + p.z)), sin(TAU * (p.z * 2. + p.x)), sin(TAU * (p.x * 2. + p.y))); float a = cap(w, 4.), b = cap(p, 8.), c = cap(p, 16.), d = cap(p, 26.); o = vec4(a * (.62 + .38 * b * (.6 + .4 * c)), b * (.6 + .4 * c * (.6 + .4 * d)), 0., 1.); }`;
 /** Where the heaps stand: every cloud is a crowd of domes on one flat base. Red: height, green: steepness, blue: metres to the nearest cloud. */
 function heaps() {
-  const R = rng(41), H = new Float32Array(HN * HN), C = WRAP / HN, clouds = [];
-  const kinds = [[13, 470, 520], [28, 300, 270], [58, 165, 112]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
+  const R = rng(41), H = new Float32Array(HN * HN), G = new Float32Array(HN * HN).fill(1), C = WRAP / HN, clouds = [];
+  const kinds = [[13, 470, 520], [28, 300, 270], [40, 185, 140]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
     const turn = 0.45 + (R() - 0.5) * 1.2, ca = Math.cos(turn), sa = Math.sin(turn), m = size > 500 ? 26 : size > 200 ? 16 : 9, soft = size > 500 ? 3.4 : size > 200 ? 2.2 : 1.5, /* the smaller the cloud, the rounder its shoulders */ th = tall * (size > 200 ? 0.75 + R() * 0.5 : 0.7 + R() * 0.3), px = (R() - 0.5) * 0.5, lean = 0.55 + R() * 0.25;
+    const grain = size > 500 ? 1 : size > 200 ? 0.8 : 0.42; /* how deep the folds cut: small clouds stay whole and round */
     // one head on the heap: a dome of radius rr whose crown stands top metres above the base
     const head = (ex, ez, rr, top) => { const lx = x + (ex * ca - ez * sa) * r, lz = z + (ex * sa + ez * ca) * r, w = Math.ceil(rr / C) + 1, i0 = Math.round(lx / C), j0 = Math.round(lz / C), ry = Math.min(rr * 0.95, top), cy = top - ry;
-      for (let j = j0 - w; j <= j0 + w; j++) for (let i = i0 - w; i <= i0 + w; i++) { const d = Math.hypot(i * C - lx, j * C - lz) / rr; if (d >= 1) continue; const o = (((j % HN) + HN) % HN) * HN + (((i % HN) + HN) % HN), u = Math.min(1, (1 - d) * soft), y = cy * u * (2 - u) + ry * Math.sqrt(1 - d * d); H[o] = Math.max(H[o], Math.min(y, TOP - BASE - 25)); } };
+      for (let j = j0 - w; j <= j0 + w; j++) for (let i = i0 - w; i <= i0 + w; i++) { const d = Math.hypot(i * C - lx, j * C - lz) / rr; if (d >= 1) continue; const o = (((j % HN) + HN) % HN) * HN + (((i % HN) + HN) % HN), u = Math.min(1, (1 - d) * soft), y = cy * u * (2 - u) + ry * Math.sqrt(1 - d * d); const v = Math.min(y, TOP - BASE - 25); if (v > H[o]) { H[o] = v; G[o] = grain; } } };
     // a broad low body, a summit (often with a lower twin) and turrets that step down from it, each with smaller heads at its shoulders
     const twin = R() < 0.6, tx = -px * 1.3 + (R() - 0.5) * 0.7, tz = (R() - 0.5) * 0.4, second = 0.5 + R() * 0.35, steep = 0.6 + R() * 0.7;
     for (let q = 0; q < m; q++) { const a = q * 2.4 + R() * 0.8, e = q === 0 ? 0 : Math.sqrt((q + R() * 0.5) / m) * 0.92, ex = q ? Math.cos(a) * e : px, ez = q ? Math.sin(a) * e * lean : 0, far = Math.min(1, Math.hypot(ex - px, ez) / 1.15), off = twin ? Math.min(1, Math.hypot(ex - tx, ez - tz) / 0.62) : 1;
@@ -33,7 +34,7 @@ function heaps() {
       if (top > rr * 0.9) for (let k = 0; k < (size > 200 ? 3 : 1); k++) { const b = R() * TAU, s = rr * (0.42 + R() * 0.22); head(ex + Math.cos(b) * rr * 0.72 / r, ez + Math.sin(b) * rr * 0.72 / r, s, top * (0.70 + R() * 0.24)); } } }
   const D = new Float32Array(HN * HN); for (let o = 0; o < D.length; o++) D[o] = H[o] > 0 ? 0 : 1e4; const at = (i, j) => ((j + HN) % HN) * HN + ((i + HN) % HN);
   for (let pass = 0; pass < 2; pass++) { for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i - 1, j)] + C, D[at(i, j - 1)] + C, D[at(i - 1, j - 1)] + C * 1.41, D[at(i + 1, j - 1)] + C * 1.41); } for (let j = HN - 1; j >= 0; j--) for (let i = HN - 1; i >= 0; i--) { const o = at(i, j); D[o] = Math.min(D[o], D[at(i + 1, j)] + C, D[at(i, j + 1)] + C, D[at(i + 1, j + 1)] + C * 1.41, D[at(i - 1, j + 1)] + C * 1.41); } }
-  const out = new Uint16Array(HN * HN * 4), h = THREE.DataUtils.toHalfFloat; for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j), sx = (H[at(i + 1, j)] - H[at(i - 1, j)]) / (2 * C), sz = (H[at(i, j + 1)] - H[at(i, j - 1)]) / (2 * C); out[o * 4] = h(H[o]); out[o * 4 + 1] = h(Math.min(Math.hypot(sx, sz), 6)); out[o * 4 + 2] = h(Math.min(D[o], 3000)); out[o * 4 + 3] = h(1); }
+  const out = new Uint16Array(HN * HN * 4), h = THREE.DataUtils.toHalfFloat; for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j), sx = (H[at(i + 1, j)] - H[at(i - 1, j)]) / (2 * C), sz = (H[at(i, j + 1)] - H[at(i, j - 1)]) / (2 * C); out[o * 4] = h(H[o]); out[o * 4 + 1] = h(Math.min(Math.hypot(sx, sz), 6)); out[o * 4 + 2] = h(Math.min(D[o], 3000)); out[o * 4 + 3] = h(G[o]); }
   const t = new THREE.DataTexture(out, HN, HN, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const FIELD = /* glsl */ `
@@ -42,7 +43,7 @@ precision highp sampler3D; uniform sampler3D uVol; uniform sampler2D uHeap; unif
 float skin; float heap(vec3 p, bool fine) {
   float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec4 m = textureLod(uHeap, p.xz / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b, 12.);
   float s = (m.r - y) / sqrt(1. + m.g * m.g); if (s < -75.) return s + 70.;
-  float n = texture(uVol, p / 460.).r; skin = n; s += (n - .62) * 135. - 48. * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 215.).g; skin = n * .55 + g * .6; s += (g - .55) * 48.; }
+  float n = texture(uVol, p / 460.).r; skin = n; s += ((n - .62) * 135. + 8. * (1. - m.a)) * m.a - 48. * m.a * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 215.).g; skin = n * .55 + g * .6; s += (g - .55) * 48. * mix(.55, 1., m.a); }
   return s; }
 float vapour(vec3 p, bool fine) { return p.y < ${BASE}. || p.y > ${TOP}. ? 0. : sat(heap(p, fine) / 26.); }`;
 const PAN = FIELD + /* glsl */ `
