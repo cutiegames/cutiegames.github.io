@@ -12,6 +12,8 @@ uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
 uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
+// leaves and washing between the eye and the van make room, so that the van is always in sight
+bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 h32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }

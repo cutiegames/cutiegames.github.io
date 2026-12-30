@@ -217,7 +217,7 @@ const PLACE = /* glsl */ `
     if (doing < .5 || doing > 2.5) o.y += abs(sin(gait)) * (doing > 2.5 ? .14 : .05);
   #endif
   #if SOFT
-    vec2 aw = o.xz - uVan.xy; float l = length(aw), push = smoothstep(4.2, 1.6, l); o.xz += aw / max(l, .1) * push * 2.4; o.y = max(o.y, groundAt(o.xz)) + push * CRITTER * (.5 + .4 * abs(sin(uTime * 9.)));
+    vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ o.xz += across * (s0 < 0. ? -push : push); o.y = max(o.y, groundAt(o.xz)) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
     float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
   #endif
   #if SWAY
@@ -243,6 +243,9 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + dot(vC, vec3(.31, .17, .23))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
     if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
+    #ifndef INST
+      if (mat == 6. && hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard;
+    #endif
     if (mat == 2.) { // fur: short strokes laid down the body
       dab = dabsOn(L * vec3(1., .42, 1.), ln, .9); vec4 f2 = dabsOn(L * vec3(1., .3, 1.), ln, .23); wob = (dab.r - .5) * .34 + (f2.g - .5) * .42 * smoothstep(16., 5., dist); c *= 1. + (dab.g - .5) * .15 + (f2.r - .5) * .26 * smoothstep(16., 5., dist);
       float rim = pow(1. - max(dot(n, V), 0.), 2.5); c = washes(c, ndl, sh, wob * .6); c += rim * .22 * uSunCol * mix(.4, 1., sh); }
@@ -272,7 +275,7 @@ void main() { float s = iA.w; vec2 q = rot(position.xz, iB.x); vec2 nq = rot(nor
 export function cardMaterial(shadow) {
   if (shadow) return material(CARD, /* glsl */ `in vec2 vUv; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vUv).a < .4) discard; }`, { shadow: true, side: THREE.DoubleSide, colorWrite: false });
   return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vN, vC, vW; flat in vec3 vK; uniform sampler2D uLeaf;
-  void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW); if (t.a < mix(.5, .28, smoothstep(20., 160., dist))) discard;
+  void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW); if (t.a < mix(.5, .28, smoothstep(20., 160., dist)) || hides(vW, t.r - .5)) discard;
     vec3 n = normalize(vN), V = (uCam - vW) / dist; float sh = sunShadow(vW, n) * cloudShade(vW), light = dot(n, uSun) * .85 + (t.r - .5) * .85 + (vK.y - .5) * .22 + (texture(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34.).b - .5) * 1.6; bool petal = t.g > .5; vec3 c = vK.x == 2. ? vec3(.46, .60, .30) : vC;
     if (petal) { c = vC * mix(.80, 1.16, t.r) * mix(vec3(1., .86, .94), vec3(1.02, 1.1, 1.04), vK.y); } 
     float near = petal ? 0. : smoothstep(38., 7., dist); if (near > 0.) c *= mix(vec3(1.), mix(vec3(.72, .82, .92), vec3(1.24, 1.17, .98), smoothstep(.22, .92, t.r + (vK.y - .5) * .3)) * (1. + .30 * t.b), near); // close by every leaf has a green of its own
