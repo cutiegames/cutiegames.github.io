@@ -61,8 +61,8 @@ export class Clouds {
     this.pan = pass(PAN, { uVol: v, uHeap: hp, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uHeap: hp, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true;
   }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
-  update(time, cam, all) {
-    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14) all = true; /* carried somewhere else: paint it anew */ if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
+  update(time, cam, all, skip) {
+    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14) all = true; /* carried somewhere else: paint it anew */ if (skip && !all) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
     for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : 1; q--;) { if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.o[2].set(cam.x, cam.y, cam.z, time); }
       const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = this.w / this.nx, h = this.h / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); this.k++; }
       if (this.k === N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }
