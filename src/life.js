@@ -7,6 +7,7 @@ import { coast, beachiness, shoreAt } from './world.js';
 import { clamp, rng, TAU } from './util.js';
 import { stageScenes } from './scenes.js';
 import { dressRoads, ROADSIDE } from './roadside.js';
+import { outings, OUTINGS } from './outings.js';
 const BRIGHT = [[0.93, 0.38, 0.34], [0.98, 0.74, 0.25], [0.32, 0.62, 0.78], [0.45, 0.74, 0.60], [0.95, 0.60, 0.68], [0.60, 0.53, 0.84], [0.98, 0.56, 0.30]];
 
 /** A tiny open car: rounded nose, one happy driver, something in the back. */
@@ -62,11 +63,11 @@ export function buildLife(world, scene, shadowScene) {
   // the lake
   const L = world.lake; for (let i = 0; i < 9; i++) { const a = R() * TAU, d = R() * 30; put(i < 3 ? 'swan' : 'swim', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, R() * TAU, 1, L.level - 0.03); } for (let i = 0; i < 16; i++) { const a = 0.6 + (i / 16) * 2.2 + R() * 0.1; let d = 62; while (d > 20 && world.heightAt(L.x + Math.cos(a) * d, L.z + Math.sin(a) * d) > L.level - 0.1) d -= 0.5; d -= R() * 2.5; put('flamingo', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, R() * TAU, 0.9 + R() * 0.25); }
 
-  dressRoads({ world, geos, put });
+  dressRoads({ world, geos, put }); outings({ world, geos, put });
   const HERD = ['sheep', 'goat', 'brown', 'cow', 'donkey'];
   const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 62 }; };
   const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { pool, near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
-  for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE].includes(n); add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 380 : 520 }); }
+  for (const n in lots) { const p = ['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE, ...OUTINGS].includes(n); add(lots[n], geos[n](), { ...low(n), mat: p ? prop : HERD.includes(n) ? graze : soft, shadowMat: p ? propS : HERD.includes(n) ? grazeS : softS, radius: 2.6, cut: n[1] === '_' || !p ? 380 : 520 }); }
   // things that move about
   const sailM = solidMaterial({ inst: true, pool: 1, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55, shadow: true });
   const herdM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1 }), herdS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1, shadow: true });
