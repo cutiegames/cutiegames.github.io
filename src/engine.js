@@ -63,8 +63,8 @@ export class Scatter {
       g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, g, n: 0 }; this.lists.push(l); return l; };
     this.near = mk(near, mat, scene); this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
-  update(cam, planes, focus, sr) {
-    const d = this.d, R = this.range * this.range, C = this.cut * this.cut; for (const l of this.lists) l.n = 0;
+  update(cam, planes, focus, sr, reach = 1) {
+    const d = this.d, R = this.range * this.range * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); for (const l of this.lists) l.n = 0;
     const put = (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; };
     for (let i = 0, o = 0; i < this.n; i++, o += 9) {
       const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue;
