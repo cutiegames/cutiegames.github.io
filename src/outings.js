@@ -3,7 +3,7 @@ import { Mesher } from './engine.js';
 import { KIND, stand, INK, WHITE } from './animals.js';
 import { rng, TAU } from './util.js';
 import { coast } from './world.js';
-export const OUTINGS = ['picnic', 'hive'];
+export const OUTINGS = ['picnic', 'hive', 'hearth', 'log'];
 const RED = [0.90, 0.33, 0.33], CLOTH = [0.99, 0.96, 0.90], WICKER = [0.80, 0.58, 0.34], BREAD = [0.90, 0.68, 0.38], MELON = [0.98, 0.36, 0.38], RIND = [0.36, 0.66, 0.34];
 export function outings({ world, geos, put }) {
   const R = rng(57), any = (a) => a[(R() * a.length) | 0], H = (x, z) => world.heightAt(x, z), SIT = ['duck', 'hedgehog', 'raccoon', 'rabbit', 'greycat', 'bear', 'panda', 'otter'].map((k) => 's_' + k);

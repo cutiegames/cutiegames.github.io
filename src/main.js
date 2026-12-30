@@ -10,6 +10,7 @@ import { Painter, NEAR, FAR } from './post.js';
 import { everyPaint } from './paint.js';
 import { Clouds } from './sky.js';
 import { setHour, HOURS } from './light.js';
+import { pickFires } from './fires.js';
 import { Drive } from './drive.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -34,7 +35,7 @@ async function boot() {
   U.uH.value = tex(world.heights, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter); const half = new Uint16Array(world.fieldT.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.fieldT[i]);
   U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer);
   const ground = buildGround(world, scene);
-  await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); world.kindle(); U.uLane.value.needsUpdate = true;
+  await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); pickFires(world); world.kindle(); U.uLane.value.needsUpdate = true;
   await say('Planting trees and flowers', 0.56); const flora = buildFlora(world, scene, shadowScene);
   await say('Waking the animals', 0.68); const life = buildLife(world, scene, shadowScene), van = new Van(scene, shadowScene), fx = new Fx(scene), scatters = [...flora.scatters, ...life.scatters];
 

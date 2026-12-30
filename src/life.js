@@ -8,6 +8,7 @@ import { clamp, rng, TAU } from './util.js';
 import { stageScenes } from './scenes.js';
 import { dressRoads, ROADSIDE } from './roadside.js';
 import { outings, OUTINGS } from './outings.js';
+import { lightFires } from './fires.js';
 const BRIGHT = [[0.93, 0.38, 0.34], [0.98, 0.74, 0.25], [0.32, 0.62, 0.78], [0.45, 0.74, 0.60], [0.95, 0.60, 0.68], [0.60, 0.53, 0.84], [0.98, 0.56, 0.30]];
 
 /** A tiny open car: rounded nose, one happy driver, something in the back. */
@@ -83,7 +84,7 @@ export function buildLife(world, scene, shadowScene) {
   // the lake
   const L = world.lake; for (let i = 0; i < 9; i++) { const a = R() * TAU, d = R() * 30; put(i < 3 ? 'swan' : 'swim', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, R() * TAU, 1, L.level - 0.03); } for (let i = 0; i < 16; i++) { const a = 0.6 + (i / 16) * 2.2 + R() * 0.1; let d = 62; while (d > 20 && world.heightAt(L.x + Math.cos(a) * d, L.z + Math.sin(a) * d) > L.level - 0.1) d -= 0.5; d -= R() * 2.5; put('flamingo', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, R() * TAU, 0.9 + R() * 0.25); }
 
-  dressRoads({ world, geos, put }); outings({ world, geos, put });
+  dressRoads({ world, geos, put }); outings({ world, geos, put }); const burning = lightFires({ world, geos, put });
   const HERD = ['sheep', 'goat', 'brown', 'cow', 'donkey'];
   const low = (n) => { Mesher.low = true; const far = geos[n](); Mesher.low = false; return { far, range: 62 }; };
   const add = (items, geo, o) => { const s = new Scatter(scene, shadowScene, items, { pool, near: geo, ...(o.far ? { shadowGeo: o.far } : {}), ...o }); out.push(s); return s; };
@@ -92,6 +93,7 @@ export function buildLife(world, scene, shadowScene) {
   const sailM = solidMaterial({ inst: true, pool: 1, boat: 1, side: THREE.DoubleSide }), walkM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55 }), walkS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.55, shadow: true });
   const herdM = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1 }), herdS = solidMaterial({ inst: true, pool: 1, critter: 1, soft: 1, stride: 0.5, graze: 1, shadow: true });
   const movers = [], fly = (n, count, fn, cut = 500, shadow) => { const s = add(Array.from({ length: count }, () => [0, 0, 0, 1, 0, R(), ...BRIGHT[(R() * 7) | 0]]), geos[n] ? geos[n]() : fn.geo(), { ...(geos[n] && !['kite', 'ferry', 'butterfly'].includes(n) && !n.startsWith('balloon') ? low(n) : {}), mat: shadow === 'boat' ? sailM : shadow === 'walk' ? walkM : shadow === 'herd' ? herdM : shadow === 'prop' ? prop : free, shadowMat: shadow === 'walk' ? walkS : shadow === 'herd' ? herdS : shadow === 'boat' ? undefined : shadow ? softS : undefined, radius: fn.radius || (shadow === 'boat' ? 8 : 4), cut }); movers.push({ s, fn, seeds: Array.from({ length: count }, () => [R(), R(), R()]) }); };
+  burning(fly);
   const homes = Array.from({ length: 9 }, (_, i) => shoreAt((i / 9) * TAU, -4));
   fly('gull', 45, (t, i, s, d, o) => { const h = homes[i % 9], w = 0.16 + s[0] * 0.12, r = 14 + s[1] * 42, a = t * w * (i & 1 ? 1 : -1) + s[2] * TAU; d[o] = h[0] + Math.cos(a) * r; d[o + 1] = 17 + s[0] * 24 + 2 * Math.sin(t * 0.5 + s[1] * 9); d[o + 2] = h[1] + Math.sin(a) * r; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)) + (i & 1 ? 0 : Math.PI); }, 700);
   const edge = (x, z, cam, r) => clamp((r - Math.max(Math.abs(x - cam.x), Math.abs(z - cam.z))) / 7, 0, 1); // they fade in at the rim of the space that travels along
