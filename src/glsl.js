@@ -1,5 +1,6 @@
 // Shared shader code. Colours are display colours: what is written is what is seen. The palette, the water depth ramp and
 // the idea of painting everything with one tile of brush dabs come from Shadeland by Shikhar (MIT, see CREDITS.md).
+import { SEA_GLSL } from './waves.js';
 import { SIZE, N } from './world.js';
 
 export const COMMON = /* glsl */ `
@@ -28,17 +29,7 @@ vec2 windAt(vec2 at) { float r = textureLod(uNoise, at / 94. - vec2(uTime * .006
 vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // height, slope x, slope z, metres to the road
 float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
-// Reach of the sea on the sand: every wave runs up a little differently along the shore.
-float swash(vec2 p, float t) {
-  float n = textureLod(uNoise, p / 130., 1.).r, k = t / 6.2 + n * 2.6, w = fract(k);
-  float run = smoothstep(0., .32, w) * (1. - smoothstep(.36, 1., w));
-  return .02 + .30 * run * (.6 + .5 * textureLod(uNoise, p / 47. + floor(k) * .17, 1.).g);
-}
-// Swell: height and slope of the open sea. The same sums run in util.js for the boats.
-vec3 swell(vec2 p, float t) { vec3 r = vec3(0.); p += (textureLod(uNoise, p / 190., 2.).rg - .5) * 34.;
-  const vec4 W[4] = vec4[4](vec4(.150, .085, .36, .95), vec4(.255, .190, .20, 1.45), vec4(.31, -.27, .12, 1.8), vec4(.62, .50, .075, 2.55));
-  for (int i = 0; i < 4; i++) { float a = dot(p, W[i].xy) - t * W[i].w, s = sin(a); r.x += W[i].z * (s - .28 * cos(2. * a)); r.yz += W[i].z * W[i].xy * (cos(a) + .56 * sin(2. * a)); } return r; }
-float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
+${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
 float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.03, .5, cloudT(p))); }
 `;
 

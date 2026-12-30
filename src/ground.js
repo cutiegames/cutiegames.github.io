@@ -29,14 +29,14 @@ export function buildGround(world, scene) {
       if (rows++) for (let q = 0; q < 6; q++) { const a = (rows - 2) * 7 + q; idx.push(a, a + 1, a + 7, a + 1, a + 8, a + 7); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(A), 4)); g.setAttribute('aZebra', new THREE.BufferAttribute(new Float32Array(B), 2)); g.setIndex(idx); const m = new THREE.Mesh(g, rm); m.renderOrder = 1; m.frustumCulled = false; scene.add(m); }
   // sea: fine near the eye, growing to the horizon
-  const grid = (core, rings, cell) => { const ax = [], half = core + rings; for (let i = -half; i <= half; i++) { const a = Math.abs(i), v = Math.min(a, core) + (Math.pow(1.17, Math.max(a - core, 0)) - 1) * 6; ax.push(Math.sign(i) * v * cell); } const P = [], idx = [], n = ax.length; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push(ax[i], 0, ax[j]); for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(idx); return g; };
-  const sea = new THREE.Mesh(grid(44, 38, 2), waterMaterial(false)); sea.frustumCulled = false; sea.renderOrder = 3; scene.add(sea);
+  const grid = (core, rings, cell, grow) => { const ax = [], half = core + rings; for (let i = -half; i <= half; i++) { const a = Math.abs(i), v = Math.min(a, core) + (Math.pow(grow, Math.max(a - core, 0)) - 1) / (grow - 1); ax.push(Math.sign(i) * v * cell); } const P = [], idx = [], n = ax.length; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push(ax[i], 0, ax[j]); for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(idx); return g; };
+  const sea = new THREE.Mesh(grid(42, 60, 1, 1.108), waterMaterial(false)); sea.frustumCulled = false; sea.renderOrder = 3; scene.add(sea);
   const lg = new THREE.CircleGeometry(62, 40); lg.rotateX(-Math.PI / 2); const lake = new THREE.Mesh(lg, waterMaterial(true)); lake.renderOrder = 3; lake.position.set(world.lake.x, world.lake.level, world.lake.z); lake.updateMatrixWorld(); scene.add(lake);
   const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); const sky = new THREE.Mesh(st, skyMaterial()); sky.frustumCulled = false; sky.renderOrder = 10; scene.add(sky);
   return { update(cam, frustum, far = 1) {
     for (const l of lods) l.n = 0;
     for (const p of patches) { box.min.set(p.x, p.lo, p.z); box.max.set(p.x + PATCH, p.hi, p.z + PATCH); if (!frustum.intersectsBox(box)) continue; const dx = Math.max(Math.abs(cam.x - p.x - 50) - 50, 0), dz = Math.max(Math.abs(cam.z - p.z - 50) - 50, 0), d = Math.hypot(dx, dz), l = lods[d < 70 * far ? 0 : d < 190 * far ? 1 : d < 480 * far ? 2 : 3]; l.buf.array.set([p.x, p.z, PATCH], l.n++ * 3); }
     for (const l of lods) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; l.buf.needsUpdate = true; }
-    sea.material.uniforms.uGrid.value.set(Math.round(cam.x / 2) * 2, Math.round(cam.z / 2) * 2, 0);
+    sea.material.uniforms.uGrid.value.set(Math.round(cam.x), Math.round(cam.z), 0);
   }, sky, sea };
 }
