@@ -95,7 +95,7 @@ async function boot() {
   }
   function light(dt) { let d = S.hour - S.hourNow; if (d > 2.5) d -= 5; if (d < -2.5) d += 5; S.hourNow = Math.abs(d) < 0.002 ? S.hour : (S.hourNow + clamp(d * 1.2, -0.7, 0.7) * dt + 5) % 5; if (d || !light.once) { setHour(S.hourNow); light.once = 1; } }
   // On slower machines the world itself gets lighter too: fewer blades and distant extras, shadows and sky redrawn less often
-  let tier = -1, beat = 0; const TIERS = [{ reach: 1, blades: 1, detail: 170, samples: 4, shadow: 2048, every: 1, sky: 3072 }, { reach: 0.68, blades: 0.6, detail: 115, samples: 4, shadow: 2048, every: 2, sky: 2304 }, { reach: 0.46, blades: 0.35, detail: 72, samples: 0, shadow: 1024, every: 2, sky: 1536 }];
+  let tier = -1, beat = 0; const TIERS = [{ reach: 1, blades: 1, detail: 230, samples: 4, shadow: 2048, every: 1, sky: 3072 }, { reach: 0.68, blades: 0.6, detail: 115, samples: 4, shadow: 2048, every: 2, sky: 2304 }, { reach: 0.46, blades: 0.35, detail: 72, samples: 0, shadow: 1024, every: 2, sky: 1536 }];
   const fit = () => { const t = S.quality === 1 ? 0 : S.quality === 2 || step > 5 ? 2 : step > 3 ? 1 : 0; if (t !== tier) { tier = t; const q = TIERS[t]; painter.tune(q.samples, q.shadow); if (!Q.has('still')) clouds.size(q.sky); for (const c of flora.carpets) c.geometry.instanceCount = Math.round(c.full * (c.afar && t === 2 ? 0.2 : q.blades)); beat = 0; } return TIERS[tier]; };
   function render() {
     const T = fit(), redraw = render.all || T.every === 1 || beat++ % T.every === 0;
