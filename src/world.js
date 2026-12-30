@@ -50,7 +50,7 @@ function wildHeight(x, z) {
   const f = polar(x, z), d = coast(x, z), b = pick(beachT, f), hc = pick(cliffT, f);
   const beach = d < 0 ? Math.max(d < -32 ? -1.92 + (d + 32) * 0.12 : d * 0.06, -14) : d < 34 ? d * 0.068 : 2.3 + (Math.min(d, 110) - 34) * 0.05 + smooth(34, 70, d) * 2.2;
   // tall cliffs fall in two steps with a ledge between
-  const dc = d + fbm(x / 9, z / 9, 2) * 3 + fbm(x / 34 + 4, z / 34, 2) * 5, tall = smooth(26, 40, hc), step = lerp(smooth(-3, 6.5, dc), 0.56 * smooth(-3, 5, dc) + 0.44 * smooth(8.5, 15, dc), tall);
+  const dc = d < -3 || d > 25 ? d : d + fbm(x / 9, z / 9, 2) * 3 + fbm(x / 34 + 4, z / 34, 2) * 5, tall = smooth(26, 40, hc), step = lerp(smooth(-3, 6.5, dc), 0.56 * smooth(-3, 5, dc) + 0.44 * smooth(8.5, 15, dc), tall);
   const cliff = d < -3 ? Math.max(-1.5 + (d + 3) * 0.28, -14) : lerp(-1.5, hc, step * 0.94 + 0.06 * smooth(8, 40, d));
   let h = lerp(cliff, beach, smooth(0.35, 0.75, b));
   h = lerp(h, 20, smooth(80, 290, d));
@@ -58,7 +58,7 @@ function wildHeight(x, z) {
     const ramp = smooth(30, 210, d);
     h += ramp * (15 + 34 * fbm(x / 210 + 5.2, z / 210 - 1.7, 4) + 7 * fbm(x / 60, z / 60, 3));
     const p = Math.hypot(x - PEAK.x, z - PEAK.z) / PEAK.r;
-    h += PEAK.h * Math.exp(-p * p * 2.1) * (1 + 0.16 * fbm(x / 45 + 9, z / 45, 3));
+    if (p < 2.4) h += PEAK.h * Math.exp(-p * p * 2.1) * (1 + 0.16 * fbm(x / 45 + 9, z / 45, 3));
     for (const [a, c, up, r] of HILLS) { const k = Math.hypot(x - a, z - c) / r; if (k < 2.2) h += ramp * up * Math.exp(-k * k) * (1 + 0.2 * fbm(x / 40, z / 40 + 5, 2)); }
     const q = Math.hypot(x + 290, z - 62) / 120; h += 24 * Math.exp(-q * q * q);
     const l = Math.hypot(x - LAKE.x, z - LAKE.z) / 130; h = lerp(h, 15, Math.exp(-l * l * l * 1.3));
@@ -197,11 +197,11 @@ export function buildWorld() {
   const wSum = new Float32Array(N * N), hSum = new Float32Array(N * N), wMax = new Float32Array(N * N);
   const best = new Float32Array(N * N), bh = new Float32Array(N * N), smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
   for (const r of roads) {
-    best.fill(1e9); const REACH = 26, last = r.closed ? -9 : r.n - 2;
+    const REACH = 26; let ia = N, ib = 0, ja = N, jb = 0; for (let i = 0; i < r.n; i++) { const q = ((r.x[i] + HALF) / CELL) | 0, j = ((r.z[i] + HALF) / CELL) | 0, e = Math.ceil(REACH / CELL) + 3; ia = Math.min(ia, q - e); ib = Math.max(ib, q + e); ja = Math.min(ja, j - e); jb = Math.max(jb, j + e); } ia = Math.max(ia, 0); ja = Math.max(ja, 0); ib = Math.min(ib, N - 1); jb = Math.min(jb, N - 1); for (let j = ja; j <= jb; j++) best.fill(1e9, j * N + ia, j * N + ib + 1); const last = r.closed ? -9 : r.n - 2;
     for (let i = 0; i < (r.closed ? r.n : r.n - 1); i++) { const k = (i + 1) % r.n, ax = r.x[i], az = r.z[i], dx = r.x[k] - ax, dz = r.z[k] - az, L = dx * dx + dz * dz;
       const i0 = Math.max(0, ((Math.min(ax, r.x[k]) - REACH + HALF) / CELL) | 0), i1 = Math.min(N - 1, ((Math.max(ax, r.x[k]) + REACH + HALF) / CELL) | 0), j0 = Math.max(0, ((Math.min(az, r.z[k]) - REACH + HALF) / CELL) | 0), j1 = Math.min(N - 1, ((Math.max(az, r.z[k]) + REACH + HALF) / CELL) | 0);
       for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) { const px = X(q) - ax, pz = X(j) - az, t0 = (px * dx + pz * dz) / L, t = clamp(t0, 0, 1), over = (i === 0 && !r.closed && t0 < 0) || (i === last && t0 > 1) ? Math.abs(t0 - t) * Math.sqrt(L) * 3 : 0, d = Math.hypot(px - dx * t, pz - dz * t) + over, o = j * N + q; if (d < best[o]) { best[o] = d; bh[o] = lerp(r.y[i], r.y[k], t); } } }
-    const H = r.half; for (let o = 0; o < N * N; o++) { const d = best[o]; if (d > 1e8) continue; if (r.lane) laneDist[o] = laneDist[o] > 90 ? d : smin(laneDist[o], d, 5); else roadDist[o] = roadDist[o] > 90 ? d : smin(roadDist[o], d, 14);
+    const H = r.half; for (let j = ja; j <= jb; j++) for (let o = j * N + ia; o <= j * N + ib; o++) { const d = best[o]; if (d > 1e8) continue; if (r.lane) laneDist[o] = laneDist[o] > 90 ? d : smin(laneDist[o], d, 5); else roadDist[o] = roadDist[o] > 90 ? d : smin(roadDist[o], d, 14);
       const w = smooth(H + (r.lane ? 8 : 18), H + (r.lane ? 0.9 : 2), d); if (w <= 0) continue; const k = Math.pow(w, 3) * (r.lane ? 0.05 : 1) / (1 + d * d * 0.2) + 1e-6; wSum[o] += k; hSum[o] += k * bh[o]; wMax[o] = Math.max(wMax[o], w); }
   }
   for (let o = 0; o < N * N; o++) if (wMax[o] > 0) heights[o] = lerp(heights[o], hSum[o] / wSum[o], wMax[o]);
