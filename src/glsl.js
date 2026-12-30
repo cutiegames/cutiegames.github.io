@@ -11,7 +11,7 @@ uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam; // va
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
-uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill;
+uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill, uTread;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
 bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
@@ -27,6 +27,8 @@ float groundAt(vec2 p) {
 // Long slow gusts that roll over the island: grass, bushes and trees all bend to the same one.
 vec2 windAt(vec2 at) { float r = textureLod(uNoise, at / 94. - vec2(uTime * .0068, uTime * .0026), 0.).r; return vec2(.86, .34) * (.10 + .62 * smoothstep(.50, .74, r)); }
 vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // height, slope x, slope z, metres to the road
+/* how flat the grass lies here, and which way: only near the van */
+vec3 treadAt(vec2 p) { vec2 q = abs(p - uVan.xy); vec4 t = textureLod(uTread, p / 64. + .5 / 256., 0.); return vec3(t.r, (t.gb - .502) * 2.) * smoothstep(31., 26., max(q.x, q.y)); }
 float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
 ${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
