@@ -12,7 +12,7 @@ import { quad, seal, turtle } from './beasts.js';
 import { bird } from './birds.js';
 import { umbrella, boat } from './town.js';
 import { coast, beachiness, shoreAt } from './world.js';
-import { clamp, rng, TAU } from './util.js';
+import { wrapPi, clamp, rng, TAU } from './util.js';
 import { stageScenes } from './scenes.js';
 import { wakeMinds } from './minds.js';
 import { Things } from './things.js';
@@ -122,5 +122,9 @@ export function buildLife(world, scene, shadowScene) {
     if (along > -3.0 && along < 3.2 + abs(v) * 0.55 && abs(side) < room) { if (!A[j + 2]) { A[j + 2] = side >= 0 ? 1 : -1; if (abs(v) > 6 && world.voices.length < 12) world.voices.push(['hello', x, z, 1]); } const e = A[j + 2] * room - side; wx = e * C; wz = -e * S; } else if (along < -4 || along > 14) A[j + 2] = 0;
     const ex = wx - A[j], ez = wz - A[j + 1], l = Math.hypot(ex, ez), m = Math.min(l, dt * (wx || wz ? 5.5 : 1.3)); if (l > 1e-3) { A[j] += ex / l * m; A[j + 1] += ez / l * m; } else { A[j] = wx; A[j + 1] = wz; } if (H || A[j] || A[j + 1]) { s.d[o] = x + A[j]; s.d[o + 2] = z + A[j + 1]; const hop = l > 0.05 && (wx || wz) ? 0.22 * abs(Math.sin(l * 5)) : 0; s.d[o + 1] = H ? H[j + 1] + world.heightAt(s.d[o], s.d[o + 2]) - world.heightAt(x, z) + hop : s.d[o + 1] + hop; } };
   goodnight({ world, named, movers }); pool.open();
-  return { scatters: out, move(t, cam, dt = 0, van = { x: 9999, z: 9999 }) { daylight(); for (const { s, fn, seeds } of movers) { const folk = s.folk; for (let i = 0; i < s.n; i++) { fn(t, i, seeds[i], s.d, i * 9, cam, dt, van, s.e); if (folk) aside(s, i, dt, van); } } if (dt) for (const s of crowd) for (let i = 0; i < s.n; i++) aside(s, i, dt, van); if (mindAll) mindAll(t, cam, dt, van); things.update(dt, van, cam); }, count: Object.values(lots).reduce((a, b) => a + b.length, 0) };
+  // nobody turns on the spot in an instant: a body takes its time to come round, small ones less than big ones
+  const TURN = { sparrow: 16, dove: 8, hen: 8, gullsit: 5, piper: 9, crab: 9, hare: 10, swallow: 8, bat: 8 }; let turners = null;
+  const turning = (dt) => { turners ||= movers.filter(({ n }) => TURN[n] || /^[gtw]_|^(duckling|pup|kitty|foxy|shepherd|piggy|donkey|cow|sheep)/.test(n)).map(({ n, s }) => ({ s, w: TURN[n] || (n[1] === '_' ? 5 : 6), p: new Float32Array(s.n * 3).fill(-9999) }));
+    for (const { s, w, p } of turners) { const d = s.d, most = w * Math.min(dt, 0.1); for (let i = 0, o = 0, q = 0; i < s.n; i++, o += 9, q += 3) { const x = d[o], z = d[o + 2]; if (d[o + 1] > -50) { if (Math.abs(x - p[q]) + Math.abs(z - p[q + 1]) < 3) { const r = wrapPi(d[o + 4] - p[q + 2]); if (r > most || r < -most) d[o + 4] = p[q + 2] + Math.sign(r) * most; } p[q] = x; p[q + 1] = z; p[q + 2] = d[o + 4]; } else p[q] = -9999; } } };
+  return { scatters: out, move(t, cam, dt = 0, van = { x: 9999, z: 9999 }) { daylight(); for (const { s, fn, seeds } of movers) { const folk = s.folk; for (let i = 0; i < s.n; i++) { fn(t, i, seeds[i], s.d, i * 9, cam, dt, van, s.e); if (folk) aside(s, i, dt, van); } } if (dt) for (const s of crowd) for (let i = 0; i < s.n; i++) aside(s, i, dt, van); if (mindAll) mindAll(t, cam, dt, van); if (dt) turning(dt); things.update(dt, van, cam); }, count: Object.values(lots).reduce((a, b) => a + b.length, 0) };
 }
