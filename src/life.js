@@ -2,6 +2,7 @@
 import { THREE, U, Mesher, Scatter, Pool } from './engine.js';
 import { solidMaterial } from './paint.js';
 import { KIND, sit, bather, sitting, stand, INK, WHITE } from './animals.js';
+import { beachBall } from './skin.js';
 import { crab, butterfly } from './night-shapes.js';
 import { roadster, farmTruck, islandBus, moped } from './cars.js';
 import { shoals } from './shoal.js';
@@ -33,7 +34,7 @@ export function buildLife(world, scene, shadowScene) {
   const walkers = { fox: {}, bear: { hat: HATS[0] }, bunny: { basket: 1 }, whitecat: { sailor: 1 }, pig: { hat: HATS[0], basket: 1 }, dog: { sailor: 1 }, hedgehog: { basket: 1 }, koala: { hat: HATS[1] }, duck: { scarf: [0.98, 0.86, 0.60], basket: 1 }, frog: { hat: HATS[0] } }; for (const k in walkers) geos['w_' + k] = () => stand(KIND[k], walkers[k]);
   geos.umbrella = () => { const m = new Mesher(); umbrella(m, 0, 0, 0, [-1, 0, 0], 1.7); return m.build(); };
   geos.castle = () => { const m = new Mesher(), S = [0.90, 0.74, 0.52]; m.cyl(0, 0.1, 0, 0.8, 0.6, 0.3, S, 0, 0.6, undefined, 14); for (let i = 0; i < 5; i++) { const a = i * TAU / 5, r = i ? 0.42 : 0; m.cyl(Math.cos(a) * r, 0.42 + (i ? 0 : 0.2), Math.sin(a) * r, 0.17, 0.13, 0.5 + (i ? 0 : 0.4), S, 0, 0.8, undefined, 9); m.at(Math.cos(a) * r, 0.75 + (i ? 0 : 0.42), Math.sin(a) * r, new THREE.ConeGeometry(0.15, 0.22, 9), S, 0, 0.7); } m.cyl(0, 1.45, 0, 0.012, 0.012, 0.4, WHITE, 0, 0, undefined, 4); m.box(0.1, 1.57, 0, 0.2, 0.13, 0.01, [-1, 0, 0], 6, 0.5); m.cyl(0.95, 0.15, 0.3, 0.12, 0.17, 0.3, [-1, 0, 0], 11, 0.8, undefined, 12); m.torus(0.95, 0.3, 0.3, 0.16, 0.012, WHITE, 0, 0.3); return m.build(); };
-  geos.ball = () => new Mesher().ball(0, 0.32, 0, 0.32, 0.32, 0.32, WHITE, 11, 1, undefined, 22, (q) => { const k = ((Math.atan2(q.z, q.x) / TAU) * 6 + 6) | 0; return k & 1 ? WHITE : k % 6 === 0 ? [-1, 0, 0] : k % 6 === 2 ? BRIGHT[1] : BRIGHT[2]; }).build();
+  geos.ball = () => beachBall(new Mesher(), 0.32, 0.32, [[-1, 0, 0], WHITE, BRIGHT[1], WHITE, BRIGHT[2], WHITE], WHITE).build();
   geos.board = () => { const m = new Mesher(); m.push(0, 0.95, 0, 0, 0.12); m.ball(0, 0, 0, 0.29, 1.15, 0.045, [-1, 0, 0], 11, 1, undefined, 18, (q) => (Math.abs(q.x) < 0.035 ? WHITE : Math.abs(q.y - 0.4) < 0.08 ? WHITE : [-1, 0, 0])); m.pop(); return m.build(); };
   geos.ring = () => new Mesher().torus(0, 0.12, 0, 0.36, 0.13, [-1, 0, 0], 11, 1, [Math.PI / 2, 0, 0], 20).build();
   geos.cooler = () => { const m = new Mesher(); m.rounded(0, 0.24, 0, 0.62, 0.42, 0.4, 0.04, [-1, 0, 0], 11, 0.9); m.rounded(0, 0.48, 0, 0.66, 0.1, 0.44, 0.03, WHITE, 11, 0.7); for (let i = 0; i < 2; i++) { m.cyl(0.45 + i * 0.16, 0.12, 0.1, 0.05, 0.06, 0.22, [1, 0.83, 0.35], 11, 0.6, undefined, 8); m.cyl(0.47 + i * 0.16, 0.27, 0.1, 0.008, 0.008, 0.18, [0.95, 0.4, 0.4], 0, 0, [0, 0, -0.2], 4); } return m.build(); };
