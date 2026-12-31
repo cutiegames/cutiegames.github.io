@@ -176,7 +176,7 @@ export function waterMaterial(lake) {
 
 export function skyMaterial() {
   return material(/* glsl */ `uniform mat4 uInv; out vec3 vD; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; vec4 w = uInv * vec4(p, 1., 1.); vD = w.xyz / w.w - uCam; gl_Position = vec4(p, 1., 1.); }`, SKYFN + /* glsl */ `
-  in vec3 vD;
+  in vec3 vD; uniform vec4 uRain; /* a shower far out at sea: which way, how wide (degrees), how heavy, how bright its rainbow */
   void main() {
     vec3 d = normalize(vD); float az = degrees(atan(d.x, -d.z)), el = degrees(asin(d.y)), h = max(d.y, 0.); vec2 q = vec2(az, el + az * 42. / 360.);
     float band = textureLod(uNoise, q / vec2(120., 42.), 0.).g - .5, streak = textureLod(uNoise, q / vec2(120., 14.) + .37, 0.).r - .5; vec3 c = skyWash(max(h + (band * .3 + streak * .07) * smoothstep(0., .2, h), 0.));
@@ -193,6 +193,10 @@ export function skyMaterial() {
     float aa = fwidth(el) * 1.2, in2 = smoothstep(aa, -aa, el - r2), in1 = smoothstep(aa, -aa, el - r1); vec3 day = mix(uShade, uSunCol, .5) * 1.13; c = mix(c, mix(uAir, uSkyMid * vec3(.80, .86, .95), .55), in2 * .9);
     if (in1 + in2 > 0.) { float fold = textureLod(uNoise, vec2(az / 26. + el * .05, el * .05 + .37), 0.).g + (textureLod(uDab, vec2(az / 9., el * .4), 0.).r - .5) * .16; c *= 1. + in2 * .09 * (smoothstep(.40, .60, fold) - .5); c = mix(c, mix(uAir, vec3(.44, .58, .64) * day, .58) * (1. + .11 * (smoothstep(.40, .60, fold) - .5)), in1 * .95);
       vec2 at = vec2(az * 5., el * 9.), id = floor(at); float home = step(.80, h12(id)) * step(.52, textureLod(uNoise, vec2(az / 60., .9), 0.).r) * smoothstep(.36, .2, length((fract(at) - .5) * vec2(1., .8))) * smoothstep(.62, .3, el) * smoothstep(.0, .1, el) * max(in1, in2 * .8); c = mix(c, mix(uSunCol * vec3(.98, .97, .95), vec3(1., .80, .46), uGlow), home * .8); }
+    if (uRain.z > .01 && el < 60.) { float off = abs(mod(az - uRain.x + 540., 360.) - 180.), slant = az + el * .55; vec4 v1 = textureLod(uNoise, vec2(slant / 38., el / 300. + uTime * .0016), 1.), v2 = textureLod(uNoise, vec2(slant / 13., el / 150. + uTime * .004), 2.); float wide = off / uRain.y + (textureLod(uNoise, vec2(az / 30., .5), 0.).r - .5) * .7, veil = smoothstep(1., .35, wide) * smoothstep(12., 5.5, el + (textureLod(uNoise, vec2(az / 22., el / 40.), 0.).g - .5) * 9.) * uRain.z;
+      vec3 rain = mix(mix(uAir, uShade, .55) * .90, uSkyLow, .45 * smoothstep(.40, .66, v2.r)); c = mix(c, rain, veil * (.34 + .52 * smoothstep(.34, .66, v1.r * .6 + v2.g * .4)));
+      float th = degrees(acos(clamp(dot(d, -uSun), -1., 1.))) + (v1.b - .5) * .2, near = smoothstep(75., 18., off) * uRain.w * smoothstep(-.5, 1.5, el) * (1. - .55 * cov); if (near > .01) { float t = (th - 39.9) / 2.9; vec3 bow = sat(vec3(1.5 - abs(t - .92) * 3.4, 1.35 - abs(t - .55) * 3.2, 1.45 - abs(t - .20) * 3.2)); float on = smoothstep(-.12, .16, t) * smoothstep(1.16, .90, t); c = 1. - (1. - min(c, 1.)) * (1. - bow * uSunCol * on * near * .40); c = mix(c, bow * uSunCol, on * near * .22); c += uSunCol * smoothstep(40.5, 24., th) * step(th, 40.5) * smoothstep(18., 38., th) * near * .045;
+        float t2 = (54. - th) / 4.; vec3 b2 = sat(vec3(1.5 - abs(t2 - .92) * 3.4, 1.35 - abs(t2 - .55) * 3.2, 1.45 - abs(t2 - .20) * 3.2)); c = 1. - (1. - min(c, 1.)) * (1. - b2 * uSunCol * smoothstep(-.12, .2, t2) * smoothstep(1.16, .85, t2) * near * .13); } }
     /* past the last of the water */ put(mix(c, seaAir(d.xz), smoothstep(.12, -.05, el)), vec3(0., 1., 0.), cov, 0., 0.);
   }`, { uniforms: { uInv: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 }
