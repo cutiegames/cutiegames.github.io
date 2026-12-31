@@ -1,9 +1,9 @@
 // Shoals of small silver fish that skip over the water when something frightens them, and the gulls that live off them:
 // gulls bank into their turns, ride the air along the shore with still wings, trail the ferry, and drop like a stone on a shoal that shows itself.
-import { Mesher } from './engine.js';
+import { Mesher, U } from './engine.js';
 import { limb, pane } from './skin.js';
 import { INK } from './animals.js';
-const TAU = Math.PI * 2, { sin, cos, max, min, hypot, atan2, exp } = Math, R = Math.random, clamp = (v, a, b) => max(a, min(b, v)), turnBy = (a, b) => { const d = b - a; return d - Math.round(d / TAU) * TAU; };
+const TAU = Math.PI * 2, { sin, cos, max, min, abs, hypot, atan2, exp } = Math, R = Math.random, clamp = (v, a, b) => max(a, min(b, v)), turnBy = (a, b) => { const d = b - a; return d - Math.round(d / TAU) * TAU; };
 export function fish() {
   const m = new Mesher(), back = [0.26, 0.45, 0.62], silver = [0.86, 0.91, 0.94], S = 1.0;
   limb(m, [[0, 0, -0.17, 0.007, 0.012], [0, 0, -0.11, 0.013, 0.024], [0, 0.002, -0.01, 0.024, 0.046], [0, 0.001, 0.08, 0.022, 0.042], [0, -0.003, 0.145, 0.012, 0.022], [0, -0.005, 0.165, 0.004, 0.006]], silver, { seg: 9, fine: 3, mat: 11, ink: 0.7, fn: (p) => (p.y > 0.014 ? back : p.y > 0.006 ? [0.95, 0.86, 0.55] : silver) });
@@ -28,21 +28,34 @@ export function shoals({ world, fly, homes }) {
   }; fn.geo = fish; fly('fish', N * EACH, fn, 150);
 
   // ---- gulls ----
-  let ferry; const birds = Array.from({ length: 45 }, () => ({}));
-  fly('gull', 45, (t, i, s, d, o, cam, dt, van, e) => {
-    const b = birds[i], k = (o / 9) * 3, h = homes[i % 9]; dt = min(dt, 0.06); if (i === 0 && !ferry) ferry = (world.movers || []).find((m) => m.n === 'ferry');
+  let ferry, seats = null; const N2 = 63, birds = (world.gulls = Array.from({ length: N2 }, () => ({})));
+  /* places to stand: posts of the jetty, piers of the sea wall, the bows of the moored boats. A seat holds one bird. */
+  const seat = (q) => { if (q.boat) { const b = q.boat, y = b[2], S = world.sea, g = H(b[0], b[1]), dp = clamp((-1 - g) / 5, 0, 1), w = S ? S.level(b[0], b[1]) - 0.17 : 0; q.x = b[0] + sin(y) * 2.62; q.z = b[1] + cos(y) * 2.62; q.y = w + 1.02 - 0 * dp; q.yaw = y; } return q; };
+  const choose = (x, z, lo, hi, cam) => { let best = null, bd = 1e9; for (let n = 0; n < 60; n++) { const q = seats[(R() * seats.length) | 0]; if (q.by !== undefined) continue; const l = hypot(q.x - x, q.z - z); if (l < lo || l > hi || (cam && hypot(q.x - cam.x, q.z - cam.z) < 9)) continue; const w = l * (q.boat ? 0.5 : 1) + R() * 60; if (w < bd) { bd = w; best = q; } } return best; };
+  fly('gull', N2, (t, i, s, d, o, cam, dt, van, e) => {
+    const b = birds[i], k = (o / 9) * 3; dt = min(dt, 0.06); if (!seats) seats = [...(world.perches || []).map((p) => ({ x: p[0], y: p[1], z: p[2] })), ...(world.boats || []).map((q) => seat({ boat: q }))];
+    if (i >= 45 && seats.length && (b.x === undefined || hypot(b.x - cam.x, b.z - cam.z) > 420) && (b.look = (b.look || 0) - dt) < 0) { b.look = 1 + R(); const q = choose(cam.x, cam.z, 170, 340); if (q) { if (b.at) b.at.by = undefined; q.by = i; Object.assign(b, { home: [q.x, q.z], x: q.x, y: q.y, z: q.z, at: q, mode: 5, stay: 5 + R() * 50, sat: 9, yaw: R() * TAU, v: 0, bank: 0, beat: 0, pitch: 0, w: 0, cool: 9, spin: i & 1 ? 1 : -1 }); } }
+    if (i >= 45 && !b.home) { d[o + 1] = -60; return; } const h = b.home || homes[i % 9]; if (i === 0 && !ferry) ferry = (world.movers || []).find((m) => m.n === 'ferry');
     let hx = h[0], hz = h[1], r = 16 + s[1] * 40, top = 15 + s[0] * 22; const f = i % 9 === 4 && ferry ? ferry.s.d : null; if (f) { hx = f[0] - sin(f[4]) * 12; hz = f[2] - cos(f[4]) * 12; r = 7 + s[1] * 9; top = 9 + s[0] * 7; }
-    if (b.x === undefined || hypot(b.x - hx, b.z - hz) > 400) { const a = s[2] * TAU; Object.assign(b, { x: hx + cos(a) * r, z: hz + sin(a) * r, y: top, yaw: a, v: 9, bank: 0, beat: 0, pitch: 0, mode: 0, cool: s[2] * 6, spin: i & 1 ? 1 : -1 }); }
+    if (b.x === undefined || (i < 45 && hypot(b.x - hx, b.z - hz) > 400)) { const a = s[2] * TAU; Object.assign(b, { x: hx + cos(a) * r, z: hz + sin(a) * r, y: top, yaw: a, v: 9, bank: 0, beat: 0, pitch: 0, mode: 0, cool: s[2] * 6, spin: i & 1 ? 1 : -1 }); }
     b.cool -= dt; let want = b.yaw, climb = 0, amp = 0, fold = 0;
     if (b.mode === 0 && b.cool < 0) { b.cool = 0.4 + R() * 0.4; for (const q of shown) if (q.free > 0 && t - q.t < 3 && t >= q.t && hypot(q.x - b.x, q.z - b.z) < 95) { q.free--; b.mode = 1; b.tx = q.x + (R() - 0.5) * 5; b.tz = q.z + (R() - 0.5) * 5; b.until = t + 11; world.voices?.push(['gull', b.x, b.z, 0.9]); break; } }
+    if (b.mode === 0 && b.cool < 0.05 && !(b.rise > 0) && !f && seats.length && R() < dt * (i < 45 ? 0.05 : 0.16)) { const q = choose(b.x, b.z, 12, 150, van); if (q) { q.by = i; b.at = q; b.mode = 4; b.f = 0; b.until = t + 26; } }
+    if (b.mode > 3) { const q = seat(b.at), scare = hypot(van.x - q.x, van.z - q.z) < 5 + min(abs(van.v || 0) * 0.35, 6) || (U.uHonk.value.w < 0.8 && hypot(van.x - q.x, van.z - q.z) < 45);
+      if (b.mode === 4) { const dx = q.x - b.x, dz = q.z - b.z, l = hypot(dx, dz); if (scare || t > b.until) { b.mode = 0; b.at = null; q.by = undefined; b.cool = 5; b.rise = 0.8; }
+        else if (b.path) { /* the last metres: one smooth line, feet first, wings held against the air */ const p = b.path; p.t += dt; const u = min(p.t / p.T, 1), u2 = u * u, u3 = u2 * u, A = 2 * u3 - 3 * u2 + 1, B = u3 - 2 * u2 + u, C = 1 - A, E = u3 - u2, nx = A * p.x + B * p.vx + C * q.x + E * p.ex, nz = A * p.z + B * p.vz + C * q.z + E * p.ez, ny = A * p.y + B * p.vy + C * q.y + E * -1.6; if (u < 0.92) want = atan2(nx - b.x, nz - b.z); b.v = 0; b.yaw += turnBy(b.yaw, want) * min(1, dt * 5); b.w = 0; b.x = nx; b.z = nz; b.y = ny; b.pitch += (-0.62 * u - b.pitch) * min(1, dt * 5); amp = 0.25 + 0.95 * u; if (u >= 1) { b.mode = 5; b.path = null; b.stay = (12 + R() * 45) * (R() < 0.3 ? 2 : 1); b.sat = 0; b.turnAt = t + 2 + R() * 4; b.goal = b.yaw; } }
+        else { want = atan2(dx, dz); climb = clamp((q.y + 1.2 + l * 0.16 - b.y) * 0.8, -4, 2.5); b.v += (max(5.5, min(10, l * 0.35)) - b.v) * min(1, dt * 1.5); amp = climb > 0 ? 0.9 : 0; if (l < 13 && abs(turnBy(b.yaw, want)) < 0.7) { const T = 0.5 + l / 5, s0 = b.v * T; b.path = { t: 0, T, x: b.x, y: b.y, z: b.z, vx: sin(b.yaw) * s0, vz: cos(b.yaw) * s0, vy: climb * T, ex: (dx / l) * 1.2, ez: (dz / l) * 1.2 }; } } }
+      else { b.sat += dt; b.stay -= dt; b.x = q.x; b.y = q.y; b.z = q.z; b.v = 0; b.w = 0; b.pitch = b.bank = 0; if (t > (b.turnAt || 0)) { b.turnAt = t + 4 + R() * 12; b.goal = b.yaw + (R() - 0.5) * 2.2; } b.yaw += clamp(turnBy(b.yaw, b.goal ?? b.yaw) * 5, -2.2, 2.2) * dt; if (scare || b.stay < 0) { if (scare && R() < 0.6) world.voices?.push(['gull', b.x, b.z, 0.8]); q.by = undefined; b.at = null; b.mode = 0; b.cool = 10 + R() * 25; b.rise = 1.3; b.v = 4.5; b.beat = 1.2; b.pitch = -0.35; if (scare) b.yaw = atan2(b.x - van.x, b.z - van.z) + (R() - 0.5) * 0.9; } } }
     if (b.mode === 0) { // round and round, but never the same round: the ring breathes and the wind carries it
       const dx = b.x - hx, dz = b.z - hz, l = hypot(dx, dz) || 1, R0 = r * (1 + 0.35 * sin(t * 0.11 + i)), out = clamp((l - R0) / R0, -1, 1.2), a = atan2(dx, dz); want = a + b.spin * (Math.PI / 2 + out * 0.9) + 0.35 * sin(t * 0.5 + i * 2.1); if (R() < dt * 0.02) b.spin = -b.spin;
       const g = max(H(b.x, b.z), 0), goal = max(top + 5 * sin(t * 0.17 + i * 1.3), g + 6); climb = clamp((goal - b.y) * 0.4, -1.8, 2.2); b.v += (9 + s[0] * 2 - b.v) * min(1, dt); amp = climb > 0.5 ? 1 : sin(t * 0.45 + i * 1.9) > 0.72 ? 0.8 : 0;
     } else if (b.mode === 1) { const dx = b.tx - b.x, dz = b.tz - b.z, l = hypot(dx, dz); want = atan2(dx, dz); climb = clamp((9.5 - b.y) * 0.9, -7, 3); b.v += (13 - b.v) * min(1, dt * 2); amp = b.y < 9 ? 1 : 0.55; if (l < 3.5) { b.mode = 2; b.f = 0; b.h = b.y; } else if (t > b.until) b.mode = 0; } // over the shoal
     if (b.mode === 2) { b.f += dt; const T = 0.95, c = min(b.f / T, 1); fold = min(1, b.f * 3.5); b.y = b.h * (1 - c * c); b.v = 2.4; b.pitch += (1.25 - b.pitch) * min(1, dt * 9); climb = 0; if (c >= 1) { b.mode = 3; b.f = 0; world.splashes.push([b.x, b.z, 0.55]); } }
     else if (b.mode === 3) { b.f += dt; fold = 1; b.v = 0.3; b.y = (world.sea ? world.sea.level(b.x, b.z) : 0) + 0.10 - 0.9 * max(0, 0.45 - b.f); b.pitch += (0 - b.pitch) * min(1, dt * 8); if (b.f > 1.6 + s[1] * 3) { b.mode = 0; b.cool = 14 + R() * 20; b.v = 5; world.splashes.push([b.x, b.z, 0.2]); b.rise = 1.6; } } // swims a moment, shakes and is off again
+    else if (b.mode === 5 || b.path) { /* told above where to be */ }
     else { b.rise = max(0, (b.rise || 0) - dt); if (b.rise) { climb = 3.4; amp = 1.1; } b.y += climb * dt; b.pitch += (clamp(-climb / max(b.v, 3), -0.4, 0.55) - b.pitch) * min(1, dt * 3); }
-    const turn = clamp(turnBy(b.yaw, want) * 1.4, -1.0, 1.0) * (b.mode > 1 ? 0 : 1); b.w = (b.w || 0) + (turn - (b.w || 0)) * (1 - exp(-dt * 2.2)); b.yaw += b.w * dt; b.bank += (-b.w * 0.85 - b.bank) * min(1, dt * 4); b.x += sin(b.yaw) * b.v * dt; b.z += cos(b.yaw) * b.v * dt; b.beat += (amp - b.beat) * min(1, dt * 3.5); b.fold = (b.fold || 0) + (fold - (b.fold || 0)) * min(1, dt * 7);
-    d[o] = b.x; d[o + 1] = b.y; d[o + 2] = b.z; d[o + 4] = b.yaw; e[k] = b.pitch; e[k + 1] = b.fold > 0.02 ? -110 - b.fold : -100 - clamp(b.beat, 0, 1.2); e[k + 2] = b.bank;
+    const turn = clamp(turnBy(b.yaw, want) * 1.4, -1.0, 1.0) * (b.mode > 1 && b.mode !== 4 || b.path ? 0 : b.mode === 4 ? 1.5 : 1); b.w = (b.w || 0) + (turn - (b.w || 0)) * (1 - exp(-dt * 2.2)); b.yaw += b.w * dt; b.bank += (-b.w * 0.85 - b.bank) * min(1, dt * 4); b.x += sin(b.yaw) * b.v * dt; b.z += cos(b.yaw) * b.v * dt; b.beat += (amp - b.beat) * min(1, dt * 3.5); b.fold = (b.fold || 0) + (fold - (b.fold || 0)) * min(1, dt * 7);
+    d[o] = b.x; d[o + 1] = b.mode === 5 ? -60 : b.y; d[o + 2] = b.z; d[o + 4] = b.yaw; e[k] = b.pitch; e[k + 1] = b.fold > 0.02 ? -110 - b.fold : -100 - clamp(b.beat, 0, 1.2); e[k + 2] = b.bank;
   }, 700);
+  fly('gullsit', N2, (t, i, s, d, o) => { const b = birds[i]; if (b.mode !== 5) { d[o + 1] = -60; return; } d[o] = b.x; d[o + 1] = b.y + 0.012; d[o + 2] = b.z; d[o + 3] = 1.25; d[o + 4] = b.yaw; d[o + 5] = s[0] * 0.99 + 10; }, 260);
 }
