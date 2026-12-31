@@ -7,7 +7,7 @@ export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 #define TAU 6.2831853
 #define sat(x) clamp(x, 0., 1.)
-uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam; // van place, way it points
+uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam, uCars[3]; // van place, way it points
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
@@ -53,9 +53,10 @@ void put(vec3 c, vec3 n, float id, float ink, float kind) {
   oCol = vec4(c, ink); oInfo = vec4(e * .5 + .5, id, kind);
 }
 /* the dark under the van: deepest where the tyres touch, soft below the floor, gone when it jumps */
-vec3 beneath(vec3 c, vec3 p, vec3 n, float wob) { vec2 r = p.xz - uBeam.xy; if (dot(r, r) > 8. || n.y < .55) return c; float g = textureLod(uField, p.xz / ${SIZE}. + .5, 0.).r; if (abs(p.y - g) > .24) return c;
-  float f = dot(r, uBeam.zw), s = dot(r, vec2(uBeam.w, -uBeam.z)), up = uVanY - textureLod(uField, uBeam.xy / ${SIZE}. + .5, 0.).r; vec2 q = max(abs(vec2(s, f)) - vec2(.62, 1.62), 0.), t = (abs(vec2(s, f)) - vec2(.90, 1.28)) * vec2(1., .72);
-  float k = .56 * exp(-dot(q, q) * 7.) + .66 * exp(-dot(t, t) * 13.); k = min(k * (1. + wob * .5), .80) * smoothstep(.75, .12, up); return c * mix(vec3(1.), vec3(.30, .27, .40), k); }
+float dark(vec2 r, vec2 a, vec2 box, vec2 tyre) { vec2 b = abs(vec2(dot(r, vec2(a.y, -a.x)), dot(r, a))), q = max(b - box, 0.), t = (b - tyre) * vec2(1., .72); return .56 * exp(-dot(q, q) * 7.) + .66 * exp(-dot(t, t) * 13.); }
+vec3 beneath(vec3 c, vec3 p, vec3 n, float wob) { if (n.y < .55) return c; vec2 r = p.xz - uBeam.xy; float k = 0.; if (dot(r, r) < 8.) k = dark(r, uBeam.zw, vec2(.62, 1.62), vec2(.90, 1.28)) * smoothstep(.75, .12, uVanY - textureLod(uField, uBeam.xy / ${SIZE}. + .5, 0.).r);
+  for (int i = 0; i < 3; i++) { r = p.xz - uCars[i].xy; if (dot(r, r) < 7.) k = max(k, dark(r, uCars[i].zw, vec2(.50, 1.30), vec2(.72, 1.08))); } /* and under the others on the road */
+  if (k < .01 || abs(p.y - textureLod(uField, p.xz / ${SIZE}. + .5, 0.).r) > .24) return c; return c * mix(vec3(1.), vec3(.30, .27, .40), min(k * (1. + wob * .5), .80)); }
 // Evening light of the villages: lanterns, windows and garlands, baked as pools on the plan of the island.
 vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { c = beneath(c, p, n, wob); if (uGlow < .3) return c; c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.62, .82, 1.12), uNight * .46); /* moonlight takes the colour out, lamps put it back */ vec2 q = (p.xz + n.xz * 1.6) / ${SIZE}. + .5; float g = textureLod(uLane, q, 0.).g;
   float up = p.y - textureLod(uField, q, 0.).r - 1.6, on = p.y - textureLod(uField, (p.xz - n.xz * 4.) / ${SIZE}. + .5, 0.).r - 1.6; if (abs(on) < abs(up)) up = on; /* a house on a cliff stands on the rock behind it */ g *= exp(-up * up / (up > 0. ? 14. : 30.)) * (.72 + .28 * n.y) * smoothstep(.3, 1., uGlow);
