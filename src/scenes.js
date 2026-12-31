@@ -1,7 +1,8 @@
 // Little scenes: families crossing the road, wandering flocks, a dog that runs along, gulls that take off, kites, balloons, the ferry, islets.
 import { THREE, Mesher, Scatter } from './engine.js';
 import { solidMaterial } from './paint.js';
-import { KIND, stand, bird, INK, WHITE } from './animals.js';
+import { KIND, stand, INK, WHITE } from './animals.js';
+import { bird } from './birds.js';
 import { coast, beachiness, shoreAt } from './world.js';
 import { rng, TAU, clamp, wrapPi, noise } from './util.js';
 
@@ -23,7 +24,7 @@ export function stageScenes({ world, fly, geos, put, R, scene, shadowScene, RING
   // ---- families at the zebra crossings ----
   const small = (k, wear) => () => { const m = new Mesher(); return stand(KIND[k], wear); };
   const LINES = [['g_duck', 'duckling', 4], ['g_bear', 'g_bunny', 3], ['t_otter', 'kitty', 3], ['g_koala', 'g_whitecat', 3], ['donkey', 'g_pig', 2], ['g_whitecat', 'goose', 4], ['g_fox', 'pup2', 3]];
-  geos.duckling = () => bird({ fur: [1, 0.86, 0.38], bill: [1, 0.58, 0.2], s: 0.95 });
+  geos.duckling = () => bird({ kind: 'flat', tip: [0.95, 0.74, 0.28], fur: [1, 0.86, 0.38], bill: [1, 0.58, 0.2], s: 0.95 });
   const crews = world.crossings.map((c, q) => { const [tx, tz] = c.road.tan(c.i); return { c, tx, tz, side: q & 1 ? 1 : -1, u: q & 1 ? 6.3 : -6.3, wait: 4 + q * 3, going: false, line: LINES[q], y: c.road.y[c.i] }; });
   const stepCrew = (w, dt, van) => {
     const c = w.c, near = Math.hypot(van.x - c.x, van.z - c.z), fast = near < 26 && Math.abs(van.v || 0) > 3.2; if (w.going) { const len = 6.3 + w.line[2] * 1.05 + 1.3; w.u += w.side * -1 * dt * 1.35; if (Math.abs(w.u) > len && Math.sign(w.u) === -w.side) { w.going = false; w.side *= -1; w.wait = 11 + R() * 14; w.u = w.side * 6.3; w.fresh = 0; } } else { w.wait -= dt; if (w.wait < 0 && !fast && !(near < 5.5)) { w.going = true; w.u = w.side * 6.3; } }

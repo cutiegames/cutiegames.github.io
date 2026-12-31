@@ -1,12 +1,7 @@
 // Dolphins: three to a pod. They cruise along the shore just under the surface, roll over it to breathe, leap in a true arc, and come to look at a van that floats.
-import { THREE, Mesher } from './engine.js';
+import { Mesher } from './engine.js';
+import { loft } from './skin.js';
 const TAU = Math.PI * 2, hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-/** A skin over a row of ovals: [centre, half width vector, half height vector] */
-function loft(rows, seg) {
-  const p = [], ix = []; for (const [c, a, b] of rows) for (let k = 0; k < seg; k++) { const w = (k / seg) * TAU, u = Math.cos(w), v = Math.sin(w); p.push(c[0] + a[0] * u + b[0] * v, c[1] + a[1] * u + b[1] * v, c[2] + a[2] * u + b[2] * v); }
-  for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < seg; k++) { const a = r * seg + k, b = r * seg + ((k + 1) % seg), c = a + seg, d = b + seg; ix.push(a, b, c, b, d, c); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
-}
 const BACK = [0.33, 0.44, 0.58], FLANK = [0.56, 0.67, 0.77], BELLY = [0.95, 0.96, 0.96], INK = [0.10, 0.09, 0.13];
 export function dolphin() {
   const m = new Mesher(), seg = 14;
