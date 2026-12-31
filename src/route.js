@@ -9,8 +9,24 @@ export class Nav {
   }
   split(k) { let q = this.base.length - 1; while (this.base[q] > k) q--; return [this.roads[q], k - this.base[q]]; }
   near(x, z) { let b = null, bd = 1e9; for (const r of this.roads) for (let i = 0; i < r.n; i++) { const d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; b = [r, i]; } } return b; }
+  /** The lanes of the villages as one web: every lane joins the lanes it touches, and the road where it comes out. */
+  web() {
+    const w = this.w, N = [], first = []; for (const r of w.roads.filter((r) => r.lane)) { first.push([r, N.length]); for (let i = 0; i < r.n; i++) N.push({ x: r.x[i], z: r.z[i], r, i, to: [], out: w.roadDistAt(r.x[i], r.z[i]) < 5 }); }
+    for (const [r, a] of first) for (let i = 1; i < r.n; i++) { const p = N[a + i - 1], q = N[a + i], l = Math.hypot(p.x - q.x, p.z - q.z); p.to.push([a + i, l]); q.to.push([a + i - 1, l]); }
+    const cell = new Map(); N.forEach((n, k) => { const c = Math.floor(n.x / 6) + ',' + Math.floor(n.z / 6); (cell.get(c) || cell.set(c, []).get(c)).push(k); }); N.forEach((n, k) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const q of cell.get(Math.floor(n.x / 6) + a + ',' + (Math.floor(n.z / 6) + b)) || []) { const m = N[q], l = Math.hypot(m.x - n.x, m.z - n.z); if (m.r !== n.r && l < 5) n.to.push([q, l + 1]); } });
+    return N;
+  }
+  /** Out of the village over its lanes: the points up to the road, or null when there is no lane here. */
+  exit(x, z, yaw) {
+    if (this.w.roadDistAt(x, z) < 6.5) return null; const N = (this.lanes ||= this.web()); let s = -1, bd = 49; N.forEach((n, k) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; s = k; } }); if (s < 0) return null;
+    const D = new Map([[s, 0]]), P = new Map(), open = new Set([s]); while (open.size) { let k = -1; for (const q of open) if (k < 0 || D.get(q) < D.get(k)) k = q; open.delete(k); if (N[k].out) { const pts = []; for (let q = k; q !== undefined; q = P.get(q)) pts.push([N[q].x, N[q].z, N[q].r]); return pts.reverse(); } for (const [q, l] of N[k].to) { const back = k === s && (N[q].x - N[k].x) * Math.sin(yaw) + (N[q].z - N[k].z) * Math.cos(yaw) < 0 ? 14 : 0, d = D.get(k) + l + back; if (d < (D.get(q) ?? 1e9)) { D.set(q, d); P.set(q, k); open.add(q); } } } return null;
+  }
   /** Way from a pose to a place. Turning round on the spot is allowed but costs 500 m. */
   plan(x, z, yaw, to, back = 500) {
+    const lane = this.exit(x, z, yaw); if (!lane || lane.length < 3) return this.way(x, z, yaw, to, back); const e = lane[lane.length - 1], f = lane[lane.length - 3], rest = this.way(e[0], e[1], Math.atan2(e[0] - f[0], e[1] - f[1]), to, 60); if (!rest) return null;
+    const out = [...lane.map((q) => q.slice()), ...rest.p.slice(2)]; for (let t = 0; t < 3; t++) for (let q = 1; q < lane.length + 6 && q < out.length - 1; q++) for (const a of [0, 1]) out[q][a] = out[q][a] * 0.5 + (out[q - 1][a] + out[q + 1][a]) * 0.25; const L = [0]; for (let q = 1; q < out.length; q++) L.push(L[q - 1] + Math.hypot(out[q][0] - out[q - 1][0], out[q][1] - out[q - 1][1])); return { p: out, L, k: 0, to, len: L[L.length - 1] };
+  }
+  way(x, z, yaw, to, back) {
     const [r0, i0] = this.near(x, z), start = this.id(r0, i0), goal = this.id(to.road, to.i), dist = new Float64Array(this.n).fill(Infinity), prev = new Int32Array(this.n).fill(-1), heap = [], [tx, tz] = r0.tan(i0), fwd = r0.oneWay || (Math.sin(yaw) * tx + Math.cos(yaw) * tz >= 0 ? 1 : -1);
     const push = (d, k) => { let i = heap.push([d, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= d) break; heap[i] = heap[p]; i = p; } heap[i] = [d, k]; }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= l[0]) break; heap[i] = heap[c]; i = c; } heap[i] = l; } return t; };
     dist[start] = 0; push(0, start);
