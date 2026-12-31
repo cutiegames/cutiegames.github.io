@@ -292,7 +292,7 @@ export function buildWorld() {
   const rocks = [];
   for (let k = 0; k < 13000; k++) { const x = (R() - 0.5) * 1960, z = (R() - 0.5) * 1100 + spine((x)), d = coast(x, z); if (d < -46) continue; const b = beachiness(x, z), h = heightAt(x, z), foot = d < 3 && d > -13 && b < 0.4, shallow = d < -4 && b > 0.4 && R() < 0.12, sq = d > 8 ? slopeAt(x, z) : 0, sl = d > 8 && sq < 1.1 && (sq > 0.55 || R() < 0.03);
     if (!(foot || shallow || (sl && R() < 0.5))) continue; if (sample(roadDist, x, z) < 9 || !free(x, z, 9, 3)) continue; if (d > 8 && field[at(x, z)]) continue;
-    const s = foot ? 1.2 + R() * R() * 4.2 : 0.5 + R() * R() * 1.7; rocks.push([x, h - s * 0.12, z, s, R()]); if (s > 0.9 && (h > -1.2 || h + s * 0.66 > -0.8)) /* what lies deep under water stops nobody */ addSolid({ x, z, r: s * 0.75 }); }
+    const s = foot ? 1.2 + R() * R() * 4.2 : 0.5 + R() * R() * 1.7; const turn_ = R(); if (foot && h > 0.8 && slopeAt(x, z) > 1.1) continue; /* none may hang in the wall of a cliff */ rocks.push([x, h - s * 0.12, z, s, turn_]); if (s > 0.9 && (h > -1.2 || h + s * 0.66 > -0.8)) /* what lies deep under water stops nobody */ addSolid({ x, z, r: s * 0.75 }); }
   for (let k = 0; k < 46; k++) { const a = R() * TAU, [cx, cz] = shoreAt(a, -22 - R() * 60); if (beachiness(cx, cz) > 0.4) continue; for (let q = 0; q < 3; q++) { const o = [cx + (R() - 0.5) * 14, -3 - q, cz + (R() - 0.5) * 14, (q ? 3 : 7) + R() * 4, R()]; rocks.push(o); addSolid({ x: o[0], z: o[2], r: o[3] * 0.7 }); } }
 
   // sea walls along cliffs, lamps and benches in villages
