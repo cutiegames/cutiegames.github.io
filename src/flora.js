@@ -2,18 +2,11 @@
 import { THREE, Mesher, Scatter } from './engine.js';
 import { cardMaterial, solidMaterial, grassMaterial, bladeMaterial } from './paint.js';
 import { SPECIES, crown, wood, stone } from './grove.js';
+import { palm, forestFloor } from './forest.js';
 import { rng, TAU, lerp } from './util.js';
 
 const BARK = [0.52, 0.40, 0.33];
 const branch = (m, pts, r, col = BARK) => { for (let i = 0; i < pts.length - 1; i++) { const a = new THREE.Vector3(...pts[i]), b = new THREE.Vector3(...pts[i + 1]), d = b.clone().sub(a), g = new THREE.CylinderGeometry(r * (1 - (i + 1) * 0.22), r * (1 - i * 0.22), d.length() * 1.06, 6, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate(...a.clone().add(b).multiplyScalar(0.5)); m.add(g, col, 9, 0.6); } };
-
-function palm() {
-  const m = new Mesher(), R = rng(9), top = [0.9, 6.2, 0]; branch(m, [[0, -0.4, 0], [0.12, 1.6, 0], [0.42, 3.8, 0], [0.9, 6.2, 0]], 0.24, [0.70, 0.58, 0.45]);
-  for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU + R() * 0.3, up = 0.15 + R() * 0.9, L = 2.7 + R() * 0.6, P = [], N = [], C = [], pt = (t) => [L * t * (1 - 0.18 * t), up * 1.6 * t - 2.5 * t * t * (1.15 - up * 0.5)];
-    for (let k = 1; k <= 15; k++) { const t = k / 15, [r, y] = pt(t), [r0, y0] = pt(t - 0.05), w = 0.95 * Math.sin(Math.PI * Math.min(t * 0.9 + 0.12, 1)) + 0.05; for (const sd of [1, -1]) { P.push(r0, y0, 0, r, y, 0, r + 0.22, y - 0.3 * w - 0.05, w * sd); for (let q = 0; q < 3; q++) N.push(-0.2, 0.9, 0.35 * sd); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); const v = 0.86 + R() * 0.3; m.push(...top, a).add(g, [0.52 * v, 0.68 * v, 0.30 * v], 6, 0.3).pop(); }
-  for (let i = 0; i < 4; i++) m.ball(top[0] + Math.cos(i * 1.7) * 0.25, top[1] - 0.2, Math.sin(i * 1.7) * 0.25, 0.17, 0.2, 0.17, [0.60, 0.42, 0.26], 0, 1, undefined, 7); return m.build();
-}
 
 export function buildFlora(world, scene, shadowScene) {
   const out = [], card = cardMaterial(), cardS = cardMaterial(true), solid = solidMaterial({ inst: true, sway: 0 }), solidS = solidMaterial({ inst: true, shadow: true }), R = rng(31), leaf2 = solidMaterial({ inst: true, sway: 1, side: THREE.DoubleSide }), leaf2S = solidMaterial({ inst: true, sway: 1, shadow: true });
@@ -24,7 +17,8 @@ export function buildFlora(world, scene, shadowScene) {
     add(list, { near: crown(form, n, s.size, s.kind, 3 + v), mid: crown(form, ...k(0.36), s.kind, 13 + v), far: crown(form, ...k(0.12), s.kind, 23 + v), mat: card, shadowMat: cardS, shadowGeo: crown(form, ...k(0.30), s.kind, 33 + v), range: s.near ? s.near[0] : s.r ? 42 : 26, midRange: s.near ? s.near[1] : s.r ? 130 : 85, radius: s.near ? 1 : tall, cut: s.cut || (s.r ? 1e9 : 760) });
     if (s.r) add(list, { near: wood(s, form, true, v), far: wood(s, form, false, v), range: 55, mat: solid, shadowMat: solidS, shadowGeo: wood(s, form, false, v), radius: tall, cut: 620 });
   });
-  const palms = world.plants.filter((p) => p[0] === 'palm').map((p) => [p[1], p[2], p[3], p[4], p[5] * TAU, p[5], 1, 1, 1]); add(palms, { near: palm(), mat: leaf2, shadowMat: leaf2S, radius: 6 });
+  const palms = world.plants.filter((p) => p[0] === 'palm').map((p) => [p[1], p[2], p[3], p[4], p[5] * TAU, p[5], 1, 1, 1]); const slimP = palm(true); add(palms, { near: palm(), far: slimP, shadowGeo: slimP, range: 60, mat: leaf2, shadowMat: leaf2S, radius: 6 });
+  { const { list, make } = forestFloor(world); world.floor = list; for (const n in list) { const [near, far, range, cut] = make[n], soft = n === 'fern'; add(list[n], { near, far, range, cut, mat: soft ? leaf2 : solid, shadowMat: n === 'log' || n === 'stump' ? solidS : undefined, shadowGeo: far, radius: n === 'log' ? 2.2 : 1 }); } }
 
   // crops
   const lav = new Mesher(), q = rng(4); for (let i = 0; i < 16; i++) { const a = q() * TAU, r = 0.42 * Math.sqrt(q()), h = 0.55 + q() * 0.25, l = r * 0.9; lav.push(Math.cos(a) * r * 0.4, 0, Math.sin(a) * r * 0.4, a, 0, -l); lav.cyl(0, h * 0.4, 0, 0.02, 0.012, h * 0.8, [0.52, 0.62, 0.42], 0, 0, undefined, 3); const v = 0.88 + q() * 0.25; lav.cyl(0, h * 0.95, 0, 0.055, 0.02, 0.34, [0.60 * v, 0.47 * v, 0.88 * v], 6, 0, undefined, 4); lav.pop(); }
