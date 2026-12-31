@@ -281,8 +281,10 @@ const PLACE = /* glsl */ `
     vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ float g0 = STRIDE_ON == 1 ? groundAt(o.xz) : 0.; o.xz += across * (s0 < 0. ? -push : push); o.y = (STRIDE_ON == 1 ? o.y + groundAt(o.xz) - g0 /* may lie down or sit */ : max(o.y, groundAt(o.xz))) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
     float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
   #endif
-  #if SWAY
-    xz += vec2(.8, .5) * sin(uTime * 1.3 + o.x * .2 + o.z * .13) * .02 * p.y * p.y * .25;
+  #if SWAY == 2
+    { float h = p.y * p.y * s; xz += ((windAt(o.xz) + vec2(sin(uTime * .9 + o.x), cos(uTime * .7 + o.z)) * .06) * .0050 + shiver(o.xz) * .006) * h; } /* a trunk moves with its crown */
+  #elif SWAY
+    xz += vec2(.8, .5) * sin(uTime * 1.3 + o.x * .2 + o.z * .13) * .02 * p.y * p.y * .25; xz += shiver(o.xz) * p.y * p.y * s * .006;
   #endif
   vec3 w = o + vec3(xz.x, p.y, xz.y) * s;
   #if BOAT
@@ -304,6 +306,9 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + (HERO == 1 && (mat == 2. || mat == 6.) ? 0. : dot(vC, vec3(.31, .17, .23)))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = dot(n, uSun) < -.15 ? 0. : sunShadow(vW, n) * cloudShade(vW), /* what looks away from the sun is in the shade already */ ndl = dot(n, uSun), wob = 0.; vec4 dab;
     if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
+    #if SWAY == 2
+      if (distance(uCam, vW) < 2.6 || hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard; /* a branch or a lemon right before the lens makes way */
+    #endif
     #ifndef INST
       if (mat == 6. && hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard;
     #endif
@@ -343,7 +348,8 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
 const CARD = /* glsl */ `
 in vec3 aCol, aMat; in vec4 aCrown; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK; out vec4 vG; out vec2 vS;
 void main() { float s = iA.w, kind = floor(aMat.x), high = fract(aMat.x) * 8., wide = aCrown.w; vec2 q = rot(position.xz, iB.x), nq = rot(normal.xz, iB.x), mid = rot(aCrown.xz, iB.x); vec3 o = iA.xyz + vec3(q.x, position.y, q.y) * s; vN = vec3(nq.x, normal.y, nq.y);
-  float sd = fract(aMat.y * 7.3 + iB.y); vec2 wind = windAt(o.xz), toss = vec2(sin(uTime * 2.3 + sd * 41.), cos(uTime * 1.9 + sd * 67.)); float bend = position.y * s; o.xz += (windAt(iA.xz) + vec2(sin(uTime * .9 + iA.x), cos(uTime * .7 + iA.z)) * .06) * bend * bend * .0050 + wind * .10 + toss * (.010 + .030 * length(wind)); o.y -= dot(wind, vN.xz) * .08 - toss.x * .010;
+  float sd = fract(aMat.y * 7.3 + iB.y); vec2 wind = windAt(o.xz), toss = vec2(sin(uTime * 2.3 + sd * 41.), cos(uTime * 1.9 + sd * 67.)); float bend = position.y * s; o.xz += (windAt(iA.xz) + vec2(sin(uTime * .9 + iA.x), cos(uTime * .7 + iA.z)) * .06) * bend * bend * .0050 + wind * .10 + toss * (.010 + .030 * length(wind));
+  { vec2 k = shiver(iA.xz); o.xz += k * (bend * bend * .006 + .10) + toss.yx * length(k) * .16; vec2 off = o.xz - uVan.xy; float near = smoothstep(2.6, 1.2, length(off)) * smoothstep(3.6, 2.4, o.y - uVanY); o.xz += normalize(off + 1e-3) * near * .30 + sin(uTime * 31. + sd * 50.) * near * min(abs(uVan.z) * .01, .09); } /* a bump shakes the crown, a passing van brushes the leaves aside */ o.y -= dot(wind, vN.xz) * .08 - toss.x * .010;
   vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y); vec2 k = rot(aCol.xy, aMat.y * TAU + toss.y * (.04 + .12 * length(wind))) * aCol.z * s;
 #ifndef SHADOW
   k *= smoothstep(.4, 1.5, distance(uCam, o)); // leaves against the lens draw in
@@ -408,6 +414,6 @@ export function bladeMaterial(T, inner, outer, thick, tall) {
 export function everyPaint() { /* petals and waterfalls are in the scene from the start and compile with it */
   const both = THREE.DoubleSide, pool = (o) => solidMaterial({ inst: true, pool: 1, ...o }), critter = { critter: 1, soft: 1 };
   return [[terrainMaterial(80), waterMaterial(false), skyMaterial(), ...[[true, 84, false], [false, 236, true], [true, 210, true]].map((a) => grassMaterial(...a)), bladeMaterial(46, 0, 27, 0.022, 0.52), bladeMaterial(128, 19, 74, 0.062, 0.56)], [roadMaterial(), waterMaterial(true), cardMaterial(), cardMaterial(true), // the second lot is for shapes with normals
-    solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ hero: 1 }), solidMaterial({ hero: 1, shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }),
+    solidMaterial(), solidMaterial({ side: both }), solidMaterial({ shadow: true }), solidMaterial({ hero: 1 }), solidMaterial({ hero: 1, shadow: true }), solidMaterial({ inst: true, sway: 0 }), solidMaterial({ inst: true, shadow: true }), solidMaterial({ inst: true, sway: 1, side: both }), solidMaterial({ inst: true, sway: 1, shadow: true }), solidMaterial({ inst: true, sway: 2 }), solidMaterial({ inst: true, sway: 2, shadow: true }),
     pool(critter), pool({ ...critter, shadow: true }), pool({ ...critter, graze: 1 }), pool({ ...critter, graze: 1, shadow: true }), pool({ soft: 1, side: both }), pool({ soft: 1, shadow: true }), pool({ critter: 1, side: both }), pool({}), pool({ shadow: true }), pool({ boat: 1, side: both }), ...[{ stride: 0.55 }, { stride: 0.5, graze: 1 }].flatMap((o) => [pool({ ...critter, ...o }), pool({ ...critter, ...o, shadow: true })])]];
 }

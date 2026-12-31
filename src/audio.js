@@ -34,6 +34,7 @@ export class Sound {
   lp(f) { const n = this.c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.connect(this.out); return n; }
   wrench(up) { if (!this.c) return; const t = this.c.currentTime; for (let i = 0; i < 4; i++) { const a = t + i * 0.13; this.tone(up ? 150 + i * 40 : 270 - i * 40, a, 0.11, 0.07, 'sawtooth', this.hornF || (this.hornF = this.lp(1500)), up ? 420 + i * 60 : 120); this.tone(1900 + i * 120, a + 0.08, 0.06, 0.03, 'triangle', this.out); } }
   chime() { if (!this.c) return; const t = this.c.currentTime; [0, 4, 7, 12, 16].forEach((n, i) => this.pluck(349.23 * Math.pow(2, n / 12), t + i * 0.11, 0.16)); }
+  brush(k) { this.hiss(k * 0.6, 2200, 5200, 0.55, 0.5); this.hiss(k * 0.3, 3000, 6400, 0.35, 0.9); }
   dive(k) { this.hiss(k, 900, 2600, 0.75, 0.42); this.hiss(k * 0.7, 300, 700, 0.35, 0.5); }
   /** A breath of filtered noise that sweeps from one tone to another and dies away. */
   hiss(k, f0, f1, len, vol) { const c = this.c; if (!c || !this.noise) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f0, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol * k), t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 1.5, len + 0.1); }

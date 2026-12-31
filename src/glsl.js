@@ -11,6 +11,8 @@ uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam; // va
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
+uniform vec4 uKnock;          // a tree the van ran into: xz where, z seconds since, w how hard
+vec2 shiver(vec2 root) { if (uKnock.w <= 0. || distance(root, uKnock.xy) > .6) return vec2(0.); float t = uKnock.z; return vec2(sin(t * 15.), sin(t * 12.3 + .6)) * exp(-t * 2.1) * uKnock.w; }
 uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill, uTread;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
