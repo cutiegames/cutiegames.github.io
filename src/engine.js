@@ -41,6 +41,8 @@ export class Mesher {
     if (geo.index) { const q = geo.index.array; for (let i = 0; i < q.length; i++) to.push(base + q[i]); } else for (let i = 0; i < n / 3; i++) to.push(base + i);
     return this;
   }
+  /** Takes in something that was already built, with its own colours; what waits for a tint gets this one. */
+  join(g, tint = [1, 1, 1]) { const A = g.attributes, m = this.m, base = this.p.length / 3, k = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(); for (let i = 0; i < A.position.count; i++) { q.fromBufferAttribute(A.position, i).applyMatrix4(m); this.p.push(q.x, q.y, q.z); q.fromBufferAttribute(A.normal, i).applyMatrix3(k).normalize(); this.n.push(q.x, q.y, q.z); const r = A.aCol.getX(i); if (r < 0) this.c.push(tint[0] * -r, tint[1] * -r, tint[2] * -r); else this.c.push(r, A.aCol.getY(i), A.aCol.getZ(i)); this.a.push(A.aMat.getX(i), A.aMat.getY(i), A.aMat.getZ(i)); q.fromBufferAttribute(A.aPivot, i).applyMatrix4(m); this.v.push(q.x, q.y, q.z); } for (const i of g.index.array) this.i.push(base + i); return this; }
   at(x, y, z, geo, col, mat, ink, fn, r = NONE, sx, sy, sz) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn, sx, sy, sz); return this.pop(); }
   box(x, y, z, w, h, d, col, mat = 0, ink = 1, r) { return this.at(x, y, z, stock('box', () => new THREE.BoxGeometry(1, 1, 1)), col, mat, ink, null, r, w, h, d); }
   ball(x, y, z, rx, ry, rz, col, mat = 0, ink = 1, r, seg = 14, fn) { if (Mesher.low) { if (Math.max(rx, ry, rz) < 0.034) return this; seg = seg > 9 ? 7 : 5; } return this.at(x, y, z, stock('ball' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0))), col, mat, ink, fn, r, rx, ry, rz); }

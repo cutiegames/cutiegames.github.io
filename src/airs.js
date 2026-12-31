@@ -34,6 +34,7 @@ void main() {
 }
 
 /** Water that comes over a cliff. [x, z, way it falls (radians), half its width] */
+/* the same list is used in flora.js, to keep the rocks out of the water */
 export const FALLS = [[-80, -128, 11 * Math.PI / 6, 3.0], [420, 340, Math.PI / 6, 5.6], [180, -424, Math.PI, 4.6], [-728, -172, 7 * Math.PI / 6, 4.2]];
 export class Falls {
   constructor(scene, world) {

@@ -1,4 +1,5 @@
 // Trees, bushes, crops, rocks and walls, each built once and strewn by the thousand.
+import { FALLS } from './airs.js';
 import { THREE, Mesher, Scatter } from './engine.js';
 import { cardMaterial, solidMaterial, grassMaterial, bladeMaterial } from './paint.js';
 import { SPECIES, crown, wood, stone } from './grove.js';
@@ -33,6 +34,7 @@ export function buildFlora(world, scene, shadowScene) {
 
   // rocks
   const near = [1, 2, 3, 4, 5].map((k) => stone(k, 13)), mid = near.map((_, k) => stone(k + 1, 6)), far = near.map((_, k) => stone(k + 1, 2));
+  for (const [x, z, a, half] of FALLS) { const s = Math.sin(a), c = Math.cos(a); for (let i = world.rocks.length; i--;) { const o = world.rocks[i], ex = o[0] - x, ez = o[2] - z, f = ex * s + ez * c, l = Math.abs(ex * c - ez * s); if (f > -14 && f < 30 && l < half * 1.2 + o[3] && o[1] > 1.5) world.rocks.splice(i, 1); } }
   near.forEach((_, k) => add(world.rocks.filter((_, i) => i % 5 === k).map((r) => [r[0], r[1], r[2], r[3], r[4] * TAU, r[4], 1, 1, 1]), { near: near[k], mid: mid[k], far: far[k], shadowGeo: far[k], range: 34, midRange: 95, mat: solid, shadowMat: solidS, radius: 1.5 }));
 
   // grass and flowers
