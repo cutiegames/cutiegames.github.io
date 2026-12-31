@@ -41,6 +41,8 @@ export class Sound {
   /** Something gets knocked: wood, metal, clay, a ball or straw, each with its own ring. */
   knock(kind, k) { const c = this.c; if (!c) return; const t = c.currentTime, v = Math.min(k, 1) * 0.16, r = 0.92 + Math.random() * 0.16; if (kind === 'can') { for (const f of [620, 1130, 1870]) this.tone(f * r, t, 0.35, v * 0.35, 'triangle', this.out); } else if (kind === 'pot') { for (const f of [410, 980]) this.tone(f * r, t, 0.12, v * 0.7, 'triangle', this.out, 300); this.hiss(k * 0.3, 2400, 5200, 0.08, 0.2); } else if (kind === 'ball' || kind === 'ring') this.tone(190 * r, t, 0.16, v * 1.1, 'sine', this.out, 95); else if (kind === 'bale' || kind === 'melon' || kind === 'pumpkin') this.tone(105 * r, t, 0.16, v * 1.3, 'sine', this.out, 48); else if (kind === 'pin' || kind === 'bowl') { this.tone(690 * r, t, 0.09, v, 'triangle', this.out, 480); this.tone(1240 * r, t, 0.05, v * 0.5, 'triangle', this.out, 900); } else { this.tone((kind === 'barrel' ? 165 : 250) * r, t, 0.13, v * 1.2, 'triangle', this.out, 110); this.tone(540 * r, t, 0.05, v * 0.5, 'square', this.out, 300); } }
   thud(k) { if (this.c) this.tone(120, this.c.currentTime, 0.22, 0.25 * k, 'sine', this.out, 50); }
+  /** a band nearby: our own slow tune steps back */
+  duck(k) { if (!this.mus || Math.abs(k - (this.low || 0)) < 0.02 && (k || !this.low)) return; this.low = k; this.mus.gain.setTargetAtTime(this.musicOn ? 0.5 * Math.max(0, 1 - k * 4) : 0, this.c.currentTime, 0.6); }
   setMusic(v) { this.musicOn = v; if (this.mus) this.mus.gain.setTargetAtTime(v ? 0.5 : 0, this.c.currentTime, 0.3); }
   setOn(v) { this.on = v; if (this.out) this.out.gain.setTargetAtTime(v ? 0.8 : 0, this.c.currentTime, 0.1); }
 }
