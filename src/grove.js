@@ -1,6 +1,6 @@
 // Trees and bushes the way painters build them: a crown is a heap of rounded masses, every mass is covered in sprays of small leaves,
 // and each spray is lit by the mass it sits on. The method, the broad crowns and the leaf sprays follow Anime Meadow by Andrew DiZenzo (MIT, see CREDITS.md).
-import { THREE, Mesher } from './engine.js';
+import { THREE, Mesher, spent } from './engine.js';
 import { rng, TAU, lerp, clamp, smooth } from './util.js';
 
 // masses: x, y, z, half width, half height, in metres; the first is the heart. fork: where the trunk parts
@@ -46,7 +46,7 @@ export function crown(form, count, size, kind, seed) {
     }
   }
   // sprays in a shuffled order: every part of the crown fills in evenly
-  const g = new THREE.BufferGeometry(), f = (a, w) => new THREE.BufferAttribute(new Float32Array(a), w); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('aCol', f(c, 3)); g.setAttribute('aMat', f(m, 3)); g.setAttribute('aCrown', f(k, 4)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(), f = (a, w) => new THREE.BufferAttribute(new Float32Array(a), w); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('aCol', f(c, 3)); g.setAttribute('aMat', f(m, 3)); g.setAttribute('aCrown', f(k, 4)); g.setIndex(idx); g.computeBoundingSphere(); return spent(g);
 }
 
 /** A tapering limb along a smooth line. flare spreads its foot into roots. */

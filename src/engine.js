@@ -21,6 +21,9 @@ export function draw(renderer, mat, target, layer = 0) { passMesh.material = mat
 // basic shapes are made once and stretched to size: thousands of them make up the villages
 const shelf = new Map(), stock = (key, make) => { let g = shelf.get(key); if (!g) shelf.set(key, (g = make())); return g; }, nm = new THREE.Matrix3(), qv = new THREE.Vector3(), wv = new THREE.Vector3(), NONE = [0, 0, 0];
 export const clearShelf = () => shelf.clear();
+/** Once the graphics card has a shape, our own copy of it is only weight: let it go. For shapes that never change and are never thrown away. */
+export function spent(g) { const drop = function () { this.array = new this.array.constructor(0); }; for (const k in g.attributes) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); return g; }
+
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.j = []; this.h = []; this.big = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
@@ -56,7 +59,7 @@ export class Mesher {
     const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k);
     g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('aCol', f(this.c, 3)); g.setAttribute('aMat', f(this.a, 3)); g.setAttribute('aPivot', f(this.v, 3));
     if (this.split) { const all = []; const mark = (a) => { for (const k of a) all.push(k); return all.length; }; g.userData.big = mark(this.big); g.userData.core = mark(this.i); g.userData.mid = mark(this.j); mark(this.h); this.i = all; } else g.userData.core = this.i.length;
-    g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return g;
+    g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return spent(g);
   }
 }
 
@@ -76,7 +79,7 @@ export class Scatter {
   constructor(scene, shadowScene, items, { near, mid, far, mat, farMat, shadowMat, range = 60, midRange = 0, cut = 1e9, radius = 4, shadowGeo, pool }) {
     this.n = items.length; this.d = new Float32Array(this.n * 9); this.e = pool ? new Float32Array(this.n * 3) : null; /* what a creature is busy with: head turn, attention and paw, stride */ items.forEach((it, i) => this.d.set(it, i * 9));
     this.range = range; this.midRange = midRange; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool;
-    const mk = (geo, m, where) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    const mk = (geo, m, where) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.boundingSphere = geo.boundingSphere; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
       let buf = null, base = 0; if (pool) { base = pool.take(this.n); g.setAttribute('iI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.n }, (_, i) => base + i), 1)); } else {
         buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6)); }
       g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
