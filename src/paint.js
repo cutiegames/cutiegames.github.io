@@ -296,7 +296,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
   in vec3 vW, vN, vL, vLN, vC; flat in vec3 vM; flat in float vSeed;
   void main() {
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + (HERO == 1 && (mat == 2. || mat == 6.) ? 0. : dot(vC, vec3(.31, .17, .23)))), ink = vM.y;
-    vec3 L = vL + vSeed * 7.; float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun), wob = 0.; vec4 dab;
+    vec3 L = vL + vSeed * 7.; float sh = dot(n, uSun) < -.15 ? 0. : sunShadow(vW, n) * cloudShade(vW), /* what looks away from the sun is in the shade already */ ndl = dot(n, uSun), wob = 0.; vec4 dab;
     if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
     #ifndef INST
       if (mat == 6. && hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard;
@@ -335,7 +335,7 @@ export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, s
 }
 
 const CARD = /* glsl */ `
-in vec3 aCol, aMat; in vec4 aCrown; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK; out vec4 vG;
+in vec3 aCol, aMat; in vec4 aCrown; in vec4 iA; in vec2 iB; in vec3 iC; out vec2 vUv; out vec3 vN, vC, vW; flat out vec3 vK; out vec4 vG; out vec2 vS;
 void main() { float s = iA.w, kind = floor(aMat.x), high = fract(aMat.x) * 8., wide = aCrown.w; vec2 q = rot(position.xz, iB.x), nq = rot(normal.xz, iB.x), mid = rot(aCrown.xz, iB.x); vec3 o = iA.xyz + vec3(q.x, position.y, q.y) * s; vN = vec3(nq.x, normal.y, nq.y);
   float sd = fract(aMat.y * 7.3 + iB.y); vec2 wind = windAt(o.xz), toss = vec2(sin(uTime * 2.3 + sd * 41.), cos(uTime * 1.9 + sd * 67.)); float bend = position.y * s; o.xz += (windAt(iA.xz) + vec2(sin(uTime * .9 + iA.x), cos(uTime * .7 + iA.z)) * .06) * bend * bend * .0050 + wind * .10 + toss * (.010 + .030 * length(wind)); o.y -= dot(wind, vN.xz) * .08 - toss.x * .010;
   vec3 right = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), up = vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y); vec2 k = rot(aCol.xy, aMat.y * TAU + toss.y * (.04 + .12 * length(wind))) * aCol.z * s;
@@ -346,12 +346,16 @@ void main() { float s = iA.w, kind = floor(aMat.x), high = fract(aMat.x) * 8., w
   // how much of its own crown the sun has to get through to reach this spray
   vec3 r = vec3(q.x - mid.x, position.y - aCrown.y, q.y - mid.y) / vec3(wide, high, wide), d = uSun / vec3(wide, high, wide); float a = dot(d, d), b = dot(r, d), e = b * b - a * (dot(r, r) - .92), thick = e > 0. ? max(0., (sqrt(e) - b) / a) : 0.;
   vG = vec4(smoothstep(-.34, .90, dot(normalize(vN + out1 / max(aCol.z * s, .01) * .30), uSun)) * exp(-thick * .75 / wide), aMat.z, 1. - abs(dot(vN, normalize(uCam - o))), wide * s * 1.1);
-  vK = vec3(kind, sd, iB.y); vC = iC; vUv = (aCol.xy * .5 + .5) * .5 + vec2(mod(kind, 2.), floor(kind * .5)) * .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+  vK = vec3(kind, sd, iB.y); vC = iC; vUv = (aCol.xy * .5 + .5) * .5 + vec2(mod(kind, 2.), floor(kind * .5)) * .5;
+#ifndef SHADOW
+  vS = vec2(shadeAt(vW + uSun * vG.w + vN * .12), textureLod(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34., 0.).b - .5);
+#endif
+  gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 export function cardMaterial(shadow) {
   if (shadow) return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vW; uniform sampler2D uLeaf; void main() { if (texture(uLeaf, vUv).a < .4) discard; vec2 q = vW.xz - uSun.xz / max(uSun.y, .2) * vW.y; if (texture(uNoise, q / 5.5).r + (texture(uDab, q / 2.6).g - .5) * .5 > .67) discard; /* holes line up with the sun, so flecks of light come through */ }`, { shadow: true, side: THREE.DoubleSide, colorWrite: false });
-  return material(CARD, /* glsl */ `in vec2 vUv; in vec3 vN, vC, vW; flat in vec3 vK; in vec4 vG; uniform sampler2D uLeaf;
+  return material(CARD, /* glsl */ `in vec2 vUv, vS; in vec3 vN, vC, vW; flat in vec3 vK; in vec4 vG; uniform sampler2D uLeaf;
   void main() { vec4 t = texture(uLeaf, vUv); float dist = length(uCam - vW), far = smoothstep(25., 110., dist); if (t.a < mix(.5, .26, smoothstep(20., 160., dist)) || hides(vW, t.r - .5)) discard;
-    vec3 n = normalize(vN), V = (uCam - vW) / dist; bool petal = vK.x == 2. && t.g > mix(.5, .34 + .42 * vK.y, far); float sh = sunShadow(vW + uSun * vG.w, n) * cloudShade(vW), lit = sat(vG.x) * sh, leaf = (t.r - .5) * mix(.45, 1.35, smoothstep(.1, .75, lit)) * (1. - far * .55), broad = texture(uNoise, (vW.xz + vW.y * vec2(.7, -.6)) / 34.).b - .5;
+    vec3 n = normalize(vN), V = (uCam - vW) / dist; bool petal = vK.x == 2. && t.g > mix(.5, .34 + .42 * vK.y, far); float sh = vS.x, lit = sat(vG.x) * sh, leaf = (t.r - .5) * mix(.45, 1.35, smoothstep(.1, .75, lit)) * (1. - far * .55), broad = vS.y;
     float light = sat(lit * 1.02 + leaf * .62 + broad * .5 * (.3 + lit)); vec3 c = vK.x == 2. ? vec3(.36, .56, .26) : vC; c *= mix(.80, 1., vG.y) * (.95 + .12 * vK.y);
     if (petal) { c = vC * mix(.70, 1.16, t.r) * mix(vec3(1., .88, .95), vec3(1.02, 1.08, 1.03), vK.y); c *= 1. - .10 * step(.72, vK.y); vec3 cool = c * uShade * mix(.80, 1.10, vG.y) * (.90 + .2 * n.y); c = mix(cool, c * uSunCol, smoothstep(.05, .55, light)); c = mix(c, c * 1.06 + .04, smoothstep(.6, 1., light)); c -= max(min(c.r, min(c.g, c.b)) - .74, 0.) * vec3(.72, .70, .52) * (1.45 - t.r); }
     else { float gold = smoothstep(1.02, 1.22, vC.r / max(vC.g, .01)); // golden leaves stay warm in the shade, green ones cool toward teal
@@ -363,21 +367,21 @@ export function cardMaterial(shadow) {
 
 /** Grass and meadow flowers: a carpet that travels with the eye; every clump finds its own ground. */
 export function grassMaterial(flowers, T, afar = false) {
-  return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT;
+  return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT, vS;
   void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
     float crop = m.a * 255. / 80., grow = smoothstep(${ROAD_HALF} + 1.1, ${ROAD_HALF} + 2.6, f.a + (nz.r - .5) * 3.) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(w)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.75, .55, sl) * (crop > .5 ? .35 : 1.);
     float s = grow * smoothstep(${T / 2}., ${(T * (afar ? 0.30 : 0.36)).toFixed(2)}, r)${afar ? ' * smoothstep(' + (flowers ? '23., 39.' : '48., 70.') + ', r) * mix(1.35, 2.1, smoothstep(40., 100., r))' : ''}; ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
     vec3 p = position; float a = iG.z * 40.; vec2 xz = rot(p.xz, a); float g = sin(uTime * 1.7 + w.x * .23 + w.y * .17) + .6 * sin(uTime * 3.3 + w.x * .9); vec2 push = w - uVan.xy; float pl = length(push), fl = smoothstep(2.4, 1.1, pl); s *= 1. - .72 * treadAt(w).x;
     vec3 o = vec3(w.x, groundAt(w), w.y); o.xz += xz * s + (vec2(.8, .5) * g * .10 + push / max(pl, .1) * fl * .5) * p.y * s; o.y += p.y * s * (1. - .65 * fl); vW = o; vT = aTip.x; vN = normalize(vec3(-f.g, 1., -f.b));
     vec3 c = meadow(w, f.gb, m.b, (fract(iG.z * 3.1) - .5) * .12);
-    ${flowers ? /* glsl */ `if (aTip.y > .5) { float k = floor(lodN(w + 13., 47.).r * 9. + fract(iG.z * 17.) * 2.6); k = mod(k, 7.); c = k < 1. ? vec3(.97, .36, .30) : k < 2. ? vec3(1., .80, .24) : k < 3. ? vec3(.98, .96, .92) : k < 4. ? vec3(.93, .47, .68) : k < 5. ? vec3(.62, .52, .90) : k < 6. ? vec3(.99, .97, .93) : vec3(1., .62, .42); if (aTip.y > 1.5) c = vec3(.98, .74, .20); } else c *= .85;` : 'c = mix(c * vec3(.80, .88, .80), c * vec3(1.10, 1.09, 1.02) + .02, aTip.x);'} vC = c;
-    gl_Position = s < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(o, 1.); }`, /* glsl */ `in vec3 vC, vN, vW; in float vT;
-  void main() { float sh = sunShadow(vW, vN) * cloudShade(vW); vec3 c = vC * mix(uShade * vec3(.95, 1.03, .95), uSunCol, sh * smoothstep(-.02, .14, dot(vN, uSun))); vec3 V = normalize(uCam - vW); c += vec3(.22, .22, .03) * pow(sat(dot(-V, uSun)), 4.) * sh * vT; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide });
+    ${flowers ? /* glsl */ `if (aTip.y > .5) { float k = floor(lodN(w + 13., 47.).r * 9. + fract(iG.z * 17.) * 2.6); k = mod(k, 7.); c = k < 1. ? vec3(.97, .36, .30) : k < 2. ? vec3(1., .80, .24) : k < 3. ? vec3(.98, .96, .92) : k < 4. ? vec3(.93, .47, .68) : k < 5. ? vec3(.62, .52, .90) : k < 6. ? vec3(.99, .97, .93) : vec3(1., .62, .42); if (aTip.y > 1.5) c = vec3(.98, .74, .20); } else c *= .85;` : 'c = mix(c * vec3(.80, .88, .80), c * vec3(1.10, 1.09, 1.02) + .02, aTip.x);'} vC = c; vS = s < .05 ? 1. : shadeAt(vec3(vW.x, mix(o.y, vW.y, .8), vW.z) + vN * .12);
+    gl_Position = s < .05 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(o, 1.); }`, /* glsl */ `in vec3 vC, vN, vW; in float vT, vS;
+  void main() { float sh = vS; vec3 c = vC * mix(uShade * vec3(.95, 1.03, .95), uSunCol, sh * smoothstep(-.02, .14, dot(vN, uSun))); vec3 V = normalize(uCam - vW); c += vec3(.22, .22, .03) * pow(sat(dot(-V, uSun)), 4.) * sh * vT; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide });
 }
 /** kind 0: blades close by, 1: broader ones further off. The carpet slides along ahead of the eye; every tuft keeps its own spot on the ground. */
 export function bladeMaterial(T, inner, outer, thick, tall) {
-  return material(MEADOW + /* glsl */ `in vec4 aBlade; in vec4 iG; uniform vec2 uMid; uniform float uThin; out vec3 vRoot, vTip, vN, vW; out vec2 vT;
-  void main() { gl_Position = vec4(2., 2., 2., 1.); vRoot = vTip = vW = vec3(0.); vN = vec3(0., 1., 0.); vT = vec2(0.);
+  return material(MEADOW + /* glsl */ `in vec4 aBlade; in vec4 iG; uniform vec2 uMid; uniform float uThin; out vec3 vRoot, vTip, vN, vW; out vec3 vT;
+  void main() { gl_Position = vec4(2., 2., 2., 1.); vRoot = vTip = vW = vec3(0.); vN = vec3(0., 1., 0.); vT = vec3(0.);
     vec2 mid = iG.xy + floor((uMid - iG.xy) / ${T}. + .5) * ${T}., at = mid + rot(aBlade.xy, iG.z); float seed = fract(iG.w + aBlade.w * 7.31), away = distance(uCam.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.y)) / ${(T / 2).toFixed(1)}; if (border > 1.) return;
     float size = smoothstep(1., .84, border) * smoothstep(${(inner * 0.72).toFixed(1)}, ${inner.toFixed(1)} + .01, away + seed * 3.) * (1. - smoothstep(${(outer * 0.76).toFixed(1)}, ${outer.toFixed(1)}, away + seed * 5.)); if (size < .03) return;
     vec4 f = fieldAt(at), m = maskAt(at); float h = f.r, sl = length(f.gb); vec4 nz = lodN(at, 34.), tuft = lodN(at + 70., 19.); float crop = m.a * 255. / 80.;
@@ -390,8 +394,8 @@ export function bladeMaterial(T, inner, outer, thick, tall) {
     float turn = aBlade.z + iG.z; vec3 side = vec3(cos(turn), 0., sin(turn)), front = vec3(-side.z, 0., side.x); push += front.xz * (.14 + .34 * fract(seed * 5.7)); float bent = length(push); push *= min(1., 1.2 / max(bent, .01)); bent = min(bent, 1.2);
     float width = ${thick.toFixed(4)} * uThin * (.75 + .5 * fract(seed * 3.3)) * (1. - pow(up, 1.6)) * smoothstep(0., .5, size); vec3 p = base + side * position.x * width + vec3(push.x, 0., push.y) * up * up * high + vec3(0., up * high * (1. - .36 * bent * bent * up), 0.);
     vec3 c = meadow(at, f.gb, m.b, (fract(iG.w * 3.1) - .5) * .10); c *= mix(vec3(1.), vec3(.80, .83, .74), td.x); vRoot = c * vec3(.80, .90, .78); vTip = mix(c * vec3(1.14, 1.13, .92), vec3(.72, .86, .36), .34 + .30 * (seed - .5)); vTip = mix(vTip, vec3(.90, .96, .50), sat(gust * .55 + bent * .08) * (.55 + .45 * seed) * (1. - m.b * .6)); // bent blades show their pale side: that is what makes a gust visible
-    vW = p; vN = normalize(vec3(-f.g, 1., -f.b)); vT = vec2(up, smoothstep(14., ${outer > 40 ? '60' : '34'}., away)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `in vec3 vRoot, vTip, vN, vW; in vec2 vT;
-  void main() { float up = sat(vT.x), sh = sunShadow(vec3(vW.x, vW.y - up * .2, vW.z), vN) * cloudShade(vW) * smoothstep(-.02, .14, dot(vN, uSun)); vec3 c = mix(vRoot, vTip, smoothstep(.05, .95, up) * (1. - vT.y * .45)), V = normalize(uCam - vW); c *= mix(uShade * vec3(.90, 1.04, .92), uSunCol, sh); c += vec3(.24, .27, .03) * pow(sat(dot(-V, uSun)), 3.) * up * sh * uSunCol; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide, uniforms: { uMid: { value: new THREE.Vector2() }, uThin: { value: 1 } } });
+    vW = p; vN = normalize(vec3(-f.g, 1., -f.b)); vT = vec3(up, smoothstep(14., ${outer > 40 ? '60' : '34'}., away), shadeAt(vec3(p.x, p.y - up * .2, p.z) + vN * .12)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `in vec3 vRoot, vTip, vN, vW, vT;
+  void main() { float up = sat(vT.x), sh = vT.z * smoothstep(-.02, .14, dot(vN, uSun)); vec3 c = mix(vRoot, vTip, smoothstep(.05, .95, up) * (1. - vT.y * .45)), V = normalize(uCam - vW); c *= mix(uShade * vec3(.90, 1.04, .92), uSunCol, sh); c += vec3(.24, .27, .03) * pow(sat(dot(-V, uSun)), 3.) * up * sh * uSunCol; put(lamplit(c, vW, vN, 0.), vN, .02, 0., 1.); }`, { side: THREE.DoubleSide, uniforms: { uMid: { value: new THREE.Vector2() }, uThin: { value: 1 } } });
 }
 
 /** One of every material the island uses, so that their shaders can be prepared ahead of time. The sources have to match those asked for later. */

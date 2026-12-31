@@ -37,6 +37,9 @@ float hillShade(vec3 p) { vec2 k = textureLod(uHill, p.xz / ${SIZE}. + .5, 0.).r
 /* the air over far water, along a level direction: gold under a low sun, blue everywhere else */
 vec3 seaAir(vec2 d) { float w = clamp((uSkyLow.r - uSkyLow.b) * 2.2, 0., 1.) * (1. - uNight), s = pow(clamp(dot(normalize(d + 1e-4), normalize(uSun.xz + 1e-4)) * .5 + .5, 0., 1.), 2.5); return mix(uAir, mix(uSkyMid, uSkyTop, .30) * vec3(1.02, 1., 1.02), .78 * w * (1. - s)); }
 float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.03, .5, cloudT(p))); }
+/* all the shade at one spot, for things that are too small to need it at every pixel: leaves, blades of grass */
+float shadeAt(vec3 w) { float k = hillShade(w) * cloudShade(w); vec4 c = uShadowMat * vec4(w, 1.); vec2 far = abs(c.xy - .5) * 2.; float edge = max(far.x, far.y); if (edge > .99 || c.z > 1. || k < .01) return k; const float T = 1.6 / 2048.;
+  float s = texture(uShadowTex, vec3(c.xy + vec2(-T, -T * .5), c.z)) + texture(uShadowTex, vec3(c.xy + vec2(T, -T * .5), c.z)) + texture(uShadowTex, vec3(c.xy + vec2(0., T), c.z)); return k * mix(s / 3., 1., smoothstep(.85, .99, edge)); }
 `;
 
 export const FRAG = /* glsl */ `
