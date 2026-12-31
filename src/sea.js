@@ -41,6 +41,8 @@ export class Sea {
     const b = t / PERIOD + this.wav(x / 620, z / 620)[0] * 2.4; if (S > 0.05 && S < 78 && beach > 0.02) { const k = b + 0.4 * Math.sqrt(S), id = Math.floor(k + 0.5), big = beach * (0.42 + 0.95 * smooth(0.3, 0.72, this.wav(x / 300 + id * 0.37, z / 300 + id * 0.37)[1])); y += this.surf(S, k, big); const w = k + 0.5 - id - 0.5; this.push = big * smooth(24, 12, S) * (w > -0.05 && w < 0.22 ? 1 : w > 0.3 ? -0.22 : 0); }
     if (g > -1.2) { const k = Math.floor(b), w = b - k; y += smooth(-1.2, 0, g) * (0.02 + 0.36 * smooth(0, 0.26, w) * (1 - smooth(0.3, 1, w)) * (0.35 + 0.95 * smooth(0.3, 0.72, this.wav(x / 300 + k * 0.37, z / 300 + k * 0.37)[1]))); } return y;
   }
+  /** The breaker that is on its way here: metres to the beach, the way to it, how far its crest still is (below zero: coming, above: gone by) and how big it is. */
+  breaker(x, z, t = this.t) { const c = this.coast(x, z), S = c[0], b = t / PERIOD + this.wav(x / 620, z / 620)[0] * 2.4, k = b + 0.4 * Math.sqrt(S), id = Math.floor(k + 0.5); return { S, sx: c[1], sz: c[2], beach: c[3], b, id, w: k - id, big: c[3] * (0.42 + 0.95 * smooth(0.3, 0.72, this.wav(x / 300 + id * 0.37, z / 300 + id * 0.37)[1])) }; }
   /** A place where waves meet rock, not far from the eye. */
   crag(x, z) { if (!this.nx || Math.hypot(x - this.nx, z - this.nz) > 30) { this.nx = x || 1; this.nz = z; this.near = this.crags.filter((q) => Math.hypot(q[0] - x, q[1] - z) < 130); } return this.near[(Math.random() * this.near.length) | 0]; }
   /** Level and tilt under something that floats, `r` metres long. */

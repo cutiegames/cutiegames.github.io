@@ -5,6 +5,7 @@ import { KIND, sit, bather, sitting, stand, INK, WHITE } from './animals.js';
 import { beachBall } from './skin.js';
 import { crab, butterfly } from './night-shapes.js';
 import { roadster, farmTruck, islandBus, moped } from './cars.js';
+import { surfers } from './surfers.js';
 import { shoals } from './shoal.js';
 import { pods } from './pod.js';
 import { quad, seal, turtle } from './beasts.js';
@@ -84,7 +85,7 @@ export function buildLife(world, scene, shadowScene) {
   fly('firefly', 70, (t, i, s, d, o, cam) => { if (U.uNight.value < 0.3) { d[o + 1] = -50; return; } const T = 48, wrap = (v, c) => v + Math.floor((c - v) / T + 0.5) * T, x = wrap(s[0] * T + Math.sin(t * 0.3 + i) * 3, cam.x), z = wrap(s[1] * T + Math.cos(t * 0.24 + i * 2) * 3, cam.z), h = world.heightAt(x, z); d[o] = x; d[o + 1] = h < 2.5 || world.roadDistAt(x, z) < 6 || world.laneDistAt(x, z) < 5 ? -50 : h + 0.9 + 0.6 * Math.sin(t * 0.9 + i) + s[2] * 1.2; d[o + 2] = z; d[o + 3] = Math.max(0, Math.sin(t * (0.8 + s[2] * 0.6) + i * 2.4)) ** 0.7 * 1.1 * edge(x, z, cam, 24); d[o + 4] = 0; }, 60);
   fly('butterfly', 38, (t, i, s, d, o, cam) => { const T = 44, wrap = (v, c) => v + Math.floor((c - v) / T + 0.5) * T, x = wrap(s[0] * T + Math.sin(t * 0.4 + i) * 3 + Math.sin(t * 1.7 + i * 3) * 0.6, cam.x), z = wrap(s[1] * T + Math.cos(t * 0.33 + i * 2) * 3, cam.z), h = world.heightAt(x, z); d[o] = x; d[o + 1] = h < 2.8 || U.uNight.value > 0.5 ? -50 : h + 0.7 + 0.5 * Math.sin(t * 2.1 + i) + s[2] * 0.6; d[o + 2] = z; d[o + 3] = 0.62 * edge(x, z, cam, 22) * clamp(h - 2.8, 0, 1) * clamp((world.roadDistAt(x, z) - 5) / 3, 0, 1); d[o + 4] = t * 0.6 + i + Math.sin(t + i) * 2; }, 60);
   const outward = homes.map(([x, z]) => { const gx = coast(x + 12, z) - coast(x - 12, z), gz = coast(x, z + 12) - coast(x, z - 12), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l]; });
-  pods({ world, fly, homes, outward }); shoals({ world, fly, homes });
+  pods({ world, fly, homes, outward }); shoals({ world, fly, homes }); surfers({ world, fly });
   // other holidaymakers on the coast road
   const loop = world.roads[0]; world.dynamic = Array.from({ length: 14 }, () => ({ x: 0, z: 0, r: 1.0, dx: 0, dz: 0 })); let lastT = 0;
   ['cat', 'pig', 'bunny', 'bear', 'frog', 'fox', 'koala'].forEach((k, q) => { const prog = [loop.n * (0.05 + q / 7), loop.n * (0.12 + q / 7)], pace = [1, 1]; const f = (t, i, s, d, o, cam, dt, van, ex) => { const c = world.dynamic[q * 2 + i], dir = i ? 1 : -1, a = Math.floor(prog[i]) % loop.n, b = (a + 1) % loop.n, u = prog[i] % 1, [tx, tz] = loop.tan(a), ox = 2.15 * dir, x = loop.x[a] + (loop.x[b] - loop.x[a]) * u - tz * ox, z = loop.z[a] + (loop.z[b] - loop.z[a]) * u + tx * ox, fx = van.x - x, fz = van.z - z, ah = (fx * tx + fz * tz) * dir, sd = Math.abs(fx * tz - fz * tx), van_ = ah > -1 && ah < 8.5 && sd < 2.6, stop = van_ || c.dazed > 0 || (world.crossings || []).some((z_) => { if (!z_.busy || z_.road !== loop) return false; let e = (z_.i - prog[i]) * dir; e = ((e % loop.n) + loop.n) % loop.n; return e > 1.2 && e < 4.4; }); pace[i] += ((stop ? 0 : 1) - pace[i]) * Math.min(dt * 2.5, 1); prog[i] = (prog[i] + dir * pace[i] * dt * 3.6 + loop.n) % loop.n; d[o] = x; d[o + 1] = loop.y[a] + (loop.y[b] - loop.y[a]) * u + 0.05; d[o + 2] = z; d[o + 3] = 1.12; const [ux, uz] = loop.tan((a + 3) % loop.n); d[o + 4] = Math.atan2((tx + ux) * dir, (tz + uz) * dir); 
