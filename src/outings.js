@@ -2,7 +2,7 @@
 import { Mesher } from './engine.js';
 import { KIND, stand, INK, WHITE } from './animals.js';
 import { rng, TAU } from './util.js';
-import { coast } from './world.js';
+import { coast, SIZE, N } from './world.js';
 export const OUTINGS = ['picnic', 'hive', 'hearth', 'log'];
 const RED = [0.90, 0.33, 0.33], CLOTH = [0.99, 0.96, 0.90], WICKER = [0.80, 0.58, 0.34], BREAD = [0.90, 0.68, 0.38], MELON = [0.98, 0.36, 0.38], RIND = [0.36, 0.66, 0.34];
 export function outings({ world, geos, put }) {
@@ -24,7 +24,10 @@ export function outings({ world, geos, put }) {
   // the temple has visitors, and goats that were there first
   const T = world.temple; if (T) { const c = Math.cos(T.rot), s = Math.sin(T.rot), at = (a, f) => [T.x + a * c + f * s, T.z - a * s + f * c]; for (const [n, a, f, r] of [['guide', 1.5, T.hd + 4.5, 0], ['w_pig', -0.6, T.hd + 5.6, Math.PI + 0.2], ['w_bunny', 0.8, T.hd + 6.6, Math.PI], ['w_koala', 2.4, T.hd + 6.2, Math.PI - 0.2], ['goat', -T.hw - 3, 2, 1], ['brown', -T.hw - 4, 4.5, 2.2], ['goat', T.hw + 3.5, -3, 4]]) { const p = at(a, f); if (world.roadDistAt(...p) > 7) put(n, ...p, T.rot + r, 1.12); } for (const [a, f, r] of [[-3.6, T.hd - 2.6, 0], [3.7, T.hd - 2.6, 0.2]]) put('s_' + any(['bear', 'rabbit', 'otter', 'panda']), ...at(a, f), T.rot + r, 1.1, T.y + 0.98); }
   const L = world.sights?.find((q) => q.id === 'light'); if (L) { const [x, z] = L.at, a = Math.atan2(L.x - x, L.z - z), y = world.lamp[1] - 14.7; put('keeper', x + Math.sin(a + 0.5) * 3.7, z + Math.cos(a + 0.5) * 3.7, a + 0.2, 1.15, y); put('kitty2', x + Math.sin(a - 0.5) * 3.6, z + Math.cos(a - 0.5) * 3.6, a + 0.9, 1.1, y); }
+  // the lookout: some rest under the tree, some look through the telescopes
+  const LK = world.lookout; for (const [n, x, y, z, r] of world.viewers || []) put(n === 's' ? any(SIT) : n === 'k' ? 'w_bunny' : any(['w_fox', 'w_koala', 'w_pig', 'w_frog', 'w_dog']), x, z, r, 1.1, y); if (LK) for (const [n, a, d, r] of [['guide', 0.6, 3.2, 2.6], ['w_bear', 1.3, 4.6, 0.6], ['kitty3', 4.4, 5.2, 1], ['guitar', 0, 0, 0]]) { const x = n === 'guitar' && LK.tree ? LK.tree[0] : LK.x + Math.sin(a) * d, z = n === 'guitar' && LK.tree ? LK.tree[1] : LK.z + Math.cos(a) * d; if (n === 'guitar') { const b = Math.atan2(LK.x - x, LK.z - z); put(n, x + Math.sin(b) * 1.74, z + Math.cos(b) * 1.74, b, 1.1, LK.y + 0.48); } else if (world.roadDistAt(x, z) > 7) put(n, x, z, r, 1.1); }
   // the farms: a farmer by the vegetables, goats in the yard, somebody in the shade of the vines
   for (const [k, f] of (world.farms || []).entries()) for (const [n, a, b, r, s] of [[k & 1 ? 'beekeeper' : 'shepherd', -6, 0.2, 2.6, 1.12], ['goat', 1.6, 3.4, k, 1.05], ['brown', 0.2, 6.4, k * 2.1, 1.05], ['goat', 12.4, 2.4, k + 2, 0.8], ['s_' + ['panda', 'bear', 'rabbit', 'otter'][k % 4], 9.4, 8.8, -2, 1.1], ['kitty2', -1.4, 11.2, 0.4, 1.1]]) { const [x, z] = f.at(a, b); if (geos[n]) put(n, x, z, f.rot + r, s, a === 9.4 ? f.floor[2] + 0.13 : undefined); }
+  for (const [x, z] of done) { const M = N, c = (v) => Math.floor((v / SIZE + 0.5) * N); for (let j = c(z - 2.2); j <= c(z + 2.2); j++) for (let i = c(x - 2.2); i <= c(x + 2.2); i++) if (!world.mask[(j * M + i) * 4 + 3]) world.mask[(j * M + i) * 4 + 3] = 38; } // short grass under a blanket
   world.outings = done;
 }
