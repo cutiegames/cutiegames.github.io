@@ -8,7 +8,7 @@ export function pickFires(world) {
   const R = rng(77), out = [];
   for (let t = 0; t < 4000 && out.length < 8; t++) {
     const [x, z] = shoreAt(R() * TAU, 13 + R() * 9), y = world.heightAt(x, z);
-    if (beachiness(x, z) < 0.7 || y < 0.7 || y > 2.4 || world.roadDistAt(x, z) < 9 || world.laneDistAt(x, z) < 6 || out.some((q) => Math.hypot(q[0] - x, q[2] - z) < 110) || world.beach.some((q) => Math.hypot(q.x - x, q.z - z) < 7.5) || world.solidsNear(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < (s.r ?? Math.max(s.hw, s.hd)) + 3.4) || world.plants.some((p) => Math.abs(p[1] - x) < 3.5 && Math.abs(p[3] - z) < 3.5)) continue;
+    if (beachiness(x, z) < 0.7 || y < 0.7 || y > 2.4 || [0, 1, 2, 3, 4, 5, 6, 7].some((k) => Math.abs(world.heightAt(x + Math.sin(k * TAU / 8) * 2.6, z + Math.cos(k * TAU / 8) * 2.6) - y) > 0.55) /* level sand to sit on */ || world.roadDistAt(x, z) < 9 || world.laneDistAt(x, z) < 6 || out.some((q) => Math.hypot(q[0] - x, q[2] - z) < 110) || world.beach.some((q) => Math.hypot(q.x - x, q.z - z) < 7.5) || world.solidsNear(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < (s.r ?? Math.max(s.hw, s.hd)) + 3.4) || world.plants.some((p) => Math.abs(p[1] - x) < 3.5 && Math.abs(p[3] - z) < 3.5)) continue;
     out.push([x, y, z]); world.lights.push([x, z, 1.0, 7.5]); world.addSolid({ x, z, r: 0.55 });
   }
   world.fires = out;
@@ -24,7 +24,7 @@ export function lightFires({ world, geos, put }) {
   geos.flameA = tongues(6, 0.24, 1.15, 0.19, [1, 0.36, 0.02], 0); geos.flameB = tongues(4, 0.13, 0.78, 0.13, [1, 0.66, 0.03], 1.1);
   const burn = (spin, w) => (t, i, s, d, o) => { const q = F[i], lit = smooth(0.35, 0.75, U.uGlow.value); d[o] = q[0]; d[o + 1] = lit > 0 ? q[1] : -60; d[o + 2] = q[2]; d[o + 3] = Math.max(lit * (0.95 + 0.09 * Math.sin(t * 9.1 * w + i * 2) + 0.07 * Math.sin(t * 14.3 * w + i)), 0.01); d[o + 4] = spin * t + 0.5 * Math.sin(t * 5.3 * w); };
   const SIT = ['duck', 'hedgehog', 'raccoon', 'rabbit', 'greycat', 'bear', 'panda', 'otter'].map((k) => 's_' + k);
-  F.forEach(([x, y, z], n) => { const r0 = R() * TAU; put('hearth', x, z, r0, 1, y); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5 + r0, X = x + Math.sin(a) * 2.05, Z = z + Math.cos(a) * 2.05, e = 0.7; put('log', X, Z, a, 1, Math.max(world.heightAt(X, Z), (world.heightAt(X + Math.cos(a) * e, Z - Math.sin(a) * e) + world.heightAt(X - Math.cos(a) * e, Z + Math.sin(a) * e)) / 2 + 0.03)); }
+  F.forEach(([x, y, z], n) => { const r0 = R() * TAU; put('hearth', x, z, r0, 1, y); for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5 + r0, X = x + Math.sin(a) * 2.05, Z = z + Math.cos(a) * 2.05, e = 0.7; { const p = world.heightAt(X + Math.cos(a) * e, Z - Math.sin(a) * e), q = world.heightAt(X - Math.cos(a) * e, Z + Math.sin(a) * e); put('log', X, Z, a, 1, Math.max(world.heightAt(X, Z) - 0.08, Math.min(p, q) + Math.min(Math.abs(p - q) * 0.5, 0.10) - 0.07)); } }
     for (let k = 0; k < 3; k++) for (const e of k === n % 3 ? [0] : [0.36, -0.36]) { const a = (k / 3) * TAU + 0.5 + r0, X = x + Math.sin(a) * 2.0 + Math.cos(a) * e, Z = z + Math.cos(a) * 2.0 - Math.sin(a) * e; put(k === n % 3 ? 'guitar' : SIT[(n * 3 + k * 2 + (e > 0 ? 1 : 0)) % 8], X, Z, a + Math.PI, 1.0, world.heightAt(X, Z) + 0.26); } });
   return (fly) => { fly('flameA', F.length, burn(1.1, 1), 420); fly('flameB', F.length, burn(-1.6, 1.3), 420); };
 }
