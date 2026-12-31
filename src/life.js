@@ -1,9 +1,9 @@
 // Who lives here: sunbathers, villagers, flocks, gulls, dolphins and boats.
 import { THREE, U, Mesher, Scatter, Pool } from './engine.js';
 import { solidMaterial } from './paint.js';
-import { KIND, sit, bather, sitting, stand, crab, turtle, seal, INK, WHITE } from './animals.js';
+import { KIND, sit, bather, sitting, stand, crab, INK, WHITE } from './animals.js';
 import { pods } from './pod.js';
-import { quad } from './beasts.js';
+import { quad, seal, turtle } from './beasts.js';
 import { bird } from './birds.js';
 import { umbrella, boat } from './town.js';
 import { coast, beachiness, shoreAt } from './world.js';
@@ -135,7 +135,7 @@ export function buildLife(world, scene, shadowScene) {
     if (spots.length) for (let n = 0; n < 4; n++) { const c = Math.floor(spots.length / 4); fly('g_' + kinds[(n * 2 + 1) % kinds.length], c, bob(n, -0.72), 230, 'walk'); fly('ring', c, bob(n, 0), 230, 'prop'); } }
   ['greycat', 'otter', 'panda'].forEach((k, q) => fly('t_' + k, 7, (t, i, s, d, o) => { const P = world.villages[i].plaza, [far, idle] = amble(t, s[0], 7 + s[1] * 5, 3.5), a = far * 0.12 * (q === 1 ? -1 : 1) + q * 2.1 + i, r = 7.6 + 0.8 * Math.sin(far * 0.21 + q * 2); d[o] = P.x + Math.cos(a) * r; d[o + 2] = P.z + Math.sin(a) * r; d[o + 1] = world.heightAt(d[o], d[o + 2]) + 0.02; d[o + 3] = 1.12; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)) + (q === 1 ? Math.PI : 0); if (idle) d[o + 4] = Math.atan2(Math.cos(a), Math.sin(a)); d[o + 5] = s[0] * 0.99 + (idle ? 10 : 0); }, 190, 'walk')); // at a table they stop and serve
   const play = (r, lag, hop) => (t, i, s, d, o) => { const P = world.villages[i].plaza, a = t * 0.55 + i - lag, R0 = r + 0.6 * Math.sin(t * 0.8 + lag); d[o] = P.x + Math.cos(a) * R0; d[o + 2] = P.z + Math.sin(a) * R0; d[o + 1] = P.y + Math.abs(Math.sin(t * 3.4 + i)) * hop; d[o + 3] = hop > 0.3 ? 0.8 : 0.78; d[o + 4] = Math.atan2(-Math.sin(a), Math.cos(a)); }; fly('ball', 7, play(4.3, 0, 0.75), 170, true); fly('g_bunny', 7, play(4.4, 0.42, 0), 190, 'walk'); fly('g_whitecat', 7, play(4.0, 0.75, 0), 190, 'walk'); fly('g_fox', 7, play(4.7, 1.05, 0), 190, 'walk');
-  nightlife({ world, fly, geos }); stageScenes({ world, fly, geos, put, R, scene, shadowScene, RINGS, calls }); const { mindAll } = (world.movers = movers, world.minds = wakeMinds({ world, fly, geos, R, scatters: named.filter(([n]) => !['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE, ...OUTINGS].includes(n) || /^[wst]_/.test(n)), calls }));
+  nightlife({ world, fly, geos }); stageScenes({ world, fly, geos, put, R, scene, shadowScene, RINGS, calls }); const { mindAll } = (world.namedLife = named, world.movers = movers, world.minds = wakeMinds({ world, fly, geos, R, scatters: named.filter(([n]) => !['umbrella', 'castle', 'ball', 'board', 'ring', 'cooler', 'icecart', ...ROADSIDE, ...OUTINGS].includes(n) || /^[wst]_/.test(n)), calls }));
   // nobody waits to be run over: whoever is in the van's way hops aside, and comes back when it has passed
   const abs = Math.abs, crowd = []; for (const [n, s] of named) if (/^[wsb]_|^guitar|^bouzouki|^guide|^beekeeper|^seal|^pup$|^turtle/.test(n)) { s.home = Float32Array.from({ length: s.n * 3 }, (_, k) => s.d[((k / 3) | 0) * 9 + (k % 3)]); crowd.push(s); } for (const { n, s } of movers) if (/^[gt]_/.test(n) && s.cut !== 230) s.folk = true;
   const aside = (s, i, dt, van) => { const o = i * 9, H = s.home, A = (s.off ||= new Float32Array(s.n * 3)), j = i * 3, x = H ? H[j] : s.d[o], z = H ? H[j + 2] : s.d[o + 2], dx = x - van.x, dz = z - van.z; if (abs(dx) + abs(dz) > 30 && !A[j] && !A[j + 1]) return; const S = Math.sin(van.yaw || 0), C = Math.cos(van.yaw || 0), v = van.v || 0, along = (dx * S + dz * C) * (v < -0.3 ? -1 : 1), side = dx * C - dz * S, room = 2.05; let wx = 0, wz = 0;

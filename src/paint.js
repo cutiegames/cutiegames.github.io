@@ -227,7 +227,7 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   else if (part < 3.5) q = spinZ(q, .10 * sin(t * 3.1 + p.x * 3.) + wind * .16 * sin(uTime * 14. + p.x * 5.));
   else if (part < 5.5) { float ph = walk + (part < 4.5 ? 0. : 3.1416);
 #if GRAZE && STRIDE_ON
-    float dz = floor(iB.y / 10.), fore = step(0., aPivot.z); if (dz == 3.) ph = walk + (fore > .5 ? 0. : 2.5) + (aPivot.x > 0. ? .5 : 0.); /* a gallop */ if (dz == 4.) { if (fore > .5) { q.y *= 1.22; q = spinX(q, .56); } else q.y *= .30; } if (dz == 5.) q.y *= .16;
+    float dz = floor(iB.y / 10.), fore = step(0., aPivot.z); if (dz == 3.) ph = walk + (fore > .5 ? 0. : 2.5) + (aPivot.x > 0. ? .5 : 0.); /* a gallop */ if (dz == 4.) { if (fore > .5) { q.y *= 1.22; q = spinX(q, .56); } else q.y *= .30; } if (dz == 5.) { /* lying down: the legs fold and the feet stay where they are */ float a = acos(1. - .71 * mod(floor(iB.y), 10.) / 9.), kn = -.5 * aPivot.y; if (fore > .5 && q.y < kn) { q.y -= kn; q = spinX(q, a) + spinX(vec3(0., kn, 0.), -a); } else q = spinX(q, -a); }
 #endif
     float knee = max(0., sin(ph + 1.25)) * amount * 1.3 * smoothstep(-.35, -1., q.y / max(aPivot.y, .1)); q = spinX(q, sin(ph) * amount); q.z -= knee * aPivot.y * .30; q.y += knee * aPivot.y * .16; }
   else if (part < 6.5) { float beat_ = iE.y > 0. ? mix(.20 + .03 * sin(t * 1.7), .12 + .80 * sin(t * iE.y), iE.x) : .15 + .75 * sin(t * 7.); q = spinZ(q, beat_ * sign(q.x)); }
@@ -245,7 +245,7 @@ const PLACE = /* glsl */ `
   #ifdef POOL
   fetch();
   #endif
-  vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; vec3 tint = iC; float gait = iE.z != 0. && STRIDE_ON == 1 ? iE.z : uTime * (doing == 3. ? 13. : 7.) + seed * 9.;
+  vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; if (doing == 5.) seed = fract(seed); vec3 tint = iC; float gait = iE.z != 0. && STRIDE_ON == 1 ? iE.z : uTime * (doing == 3. ? 13. : 7.) + seed * 9.;
   #if GRAZE
     float down = STRIDE_ON == 1 ? (iE.z != 0. ? floor(abs(iE.y)) / 20. : step(1.5, doing) * step(doing, 2.5)) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
   #endif
@@ -267,7 +267,7 @@ const PLACE = /* glsl */ `
     if (doing == 3.) o.y += abs(sin(gait)) * .13; else if (doing < .5) { float lg = sin(gait); o.y -= .055 * s * lg * lg; } /* walking, the body sinks as the legs open, so that a foot is always on the ground */
   #endif
   #if SOFT
-    vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ o.xz += across * (s0 < 0. ? -push : push); o.y = max(o.y, groundAt(o.xz)) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
+    vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ float g0 = STRIDE_ON == 1 ? groundAt(o.xz) : 0.; o.xz += across * (s0 < 0. ? -push : push); o.y = (STRIDE_ON == 1 ? o.y + groundAt(o.xz) - g0 /* may lie down or sit */ : max(o.y, groundAt(o.xz))) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
     float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
   #endif
   #if SWAY
