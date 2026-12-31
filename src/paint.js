@@ -153,6 +153,10 @@ export function waterMaterial(lake) {
     float lost = mix(.0035, .050, smoothstep(.3, 14., px)) * mix(.55, 1.35, gust); vec2 tilt = H.xz / max(H.y, .05) + g2 * .6;
     float road = exp(-dot(tilt, tilt) / (2. * lost)), torn = (r2.r - .5) * .55 * midW + (r3.r - .5) * .75 + (gust - .5) * .5; road = smoothstep(.30, .42, road + torn * (1. - road * .6)) * .55 + smoothstep(.62, .74, road + torn * .8) * .45;
     c = mix(c, uSunCol * vec3(1.03, .99, .88), road * smoothstep(40., 260., dist) * mix(.22, .85, sh) * open);
+    // after dark every lantern and lit window near the shore lies on the water as a trembling golden road
+    if (uGlow > .3 && dist < 1100. && away < 1080.) { float run = max(length(V.xz), .02), rise = V.y / run; vec2 dir = -V.xz / run, side = vec2(-dir.y, dir.x), trem = (vec2(r1.g, r2.g) - .5) * vec2(nearW, midW) + vec2(nz.g - .5, r3.g - .5) * .5; float gold = 0., t = 4. + 3. * r1.r;
+      for (int k = 0; k < 7; k++) { float jig = (trem.x + trem.y) * (1. + t * .10); vec2 q = p + dir * t * (1. + trem.y * .5) + side * jig * .55; float g = textureLod(uLane, q / ${SIZE}. + .5, 0.).g; if (g > .02) { float h = max(fieldAt(q).r, 0.) + 2.6, e = (t * rise - h) / (1.6 + h * .5 + t * .16); gold += g * exp(-e * e) * mix(1., .55, t / 200.); } t *= 1.72; }
+      gold *= smoothstep(.3, 1., uGlow) * smoothstep(.05, .5, d); float dash = r1.r * .45 * nearW + r2.r * .55 * midW + r3.r * (.55 * (1. - midW) + .45 * (1. - nearW)), lit = smoothstep(.02, .22, gold) * smoothstep(.18, .60, gold * 1.05 + (dash - .5) * 1.15); c = mix(c, mix(vec3(.98, .56, .16), vec3(1., .86, .50), smoothstep(.45, 1.1, gold + (dash - .5) * .8)), lit * mix(.38, .85, uNight)); }
     // foam: a lace at the edge, combers behind it, a collar round the cliffs
     vec4 lace = texture(uCell, (p + (nz.rg - .5) * 5.) / 21.), lace2 = texture(uCell, p.yx / 9. + uTime * .004); float holes = smoothstep(.34, .10, lace.r) * .7 + smoothstep(.3, .06, lace2.r) * .4 + (dab.r - .5) * .3;
     ${lake ? 'float foam = smoothstep(.35, .1, shore) * .5;' : /* glsl */ `

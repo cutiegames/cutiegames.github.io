@@ -40,7 +40,7 @@ async function boot() {
   U.uH.value = tex(world.heights, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter); const half = new Uint16Array(world.fieldT.length); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(world.fieldT[i]);
   U.uField.value = tex(half, THREE.RGBAFormat, THREE.HalfFloatType, THREE.LinearFilter); U.uMask.value = tex(world.mask, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter); U.uLane.value = tex(world.lane, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); bakeTextures(renderer); const hills = new Hills(renderer);
   const sea = (world.sea = new Sea(world)), ground = buildGround(world, scene);
-  await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); pickFires(world); world.kindle(); U.uLane.value.needsUpdate = true;
+  await say('Building seven villages', 0.42); const town = buildTown(world, scene, shadowScene); pickFires(world); for (const b of world.boats || []) world.lights.push([b[0], b[1], 0.42, 2.6]); for (const v of world.villages) if (v.light) world.lights.push([v.light[0], v.light[2], 0.9, 6]); world.kindle(); U.uLane.value.needsUpdate = true;
   await say('Planting trees and flowers', 0.56); const flora = buildFlora(world, scene, shadowScene);
   await say('Waking the animals', 0.68); const life = buildLife(world, scene, shadowScene), van = new Van(scene, shadowScene), fx = new Fx(scene), drift = new Drift(scene), falls = new Falls(scene, world), scatters = [...flora.scatters, ...life.scatters];
 
