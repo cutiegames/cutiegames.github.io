@@ -8,6 +8,7 @@ import { crab as crabShape } from './night-shapes.js';
 import { KIND, INK, WHITE } from './animals.js';
 import { quad } from './beasts.js';
 import { bird } from './birds.js';
+import { company } from './company.js';
 
 const STAND = 10, GRAZE = 20, RUN = 30, SIT = 40, LIE = 50, { sin, cos, atan2, hypot, min, max, abs, floor, PI } = Math;
 const toward = (a, b, step) => a + clamp(b - a, -step, step), turnTo = (a, b, step) => a + clamp(wrapPi(b - a), -step, step);
@@ -66,6 +67,8 @@ export function wakeMinds({ world, fly, geos, R, lots, scatters, calls }) {
       if (g.alarm > 0) { gx = van.x - a.x; gz = van.z - a.z; const l = hypot(gx, gz); want = l > 11 ? 6 : 0; if (l < 7) { gx = -gx; gz = -gz; want = 6; } } else if (work && stray && sl > 11) { const ox = stray.x - g.hx, oz = stray.z - g.hz, l = hypot(ox, oz) || 1; gx = stray.x + ox / l * 3 - a.x; gz = stray.z + oz / l * 3 - a.z; want = hypot(gx, gz) > 1 ? 5.5 : 0; } else if (work) { const b = t * 0.55 + i; gx = g.mx + cos(b) * 8 - a.x; gz = g.mz + sin(b) * 8 - a.z; want = 4.4; } else { gx = herder[i].x + 1.3 - a.x; gz = herder[i].z + 0.6 - a.z; const l = hypot(gx, gz); want = l > (a.v > 0.1 ? 0.5 : 1.6) ? min(5, 1 + l * 0.8) : 0; }
       a.bark = (a.bark || 0) - dt; if (a.bark < 0 && (g.alarm > 0 || (work && stray && sl > 13))) { a.bark = g.alarm > 0 ? 0.6 + R() * 1.1 : 2 + R() * 4; say('dog', a.x, a.z); }
       let doing = step(a, d, o, e, i * 3, gx, gz, want, min(dt, 0.05), DOG); if (doing === STAND && !work && g.alarm < 0) { doing = SIT; d[o + 1] -= 0.09; } const dv = near(a.x, a.z, van.x, van.z); d[o + 3] = 1.15; d[o + 5] = doing + a.s * 0.99; look(e, i * 3, a.yaw, dv < 24 ? van.x - a.x : g.mx - a.x, dv < 24 ? van.z - a.z : g.mz - a.z, 0.9, dt); }, 230, 'herd'); }
+
+  world.company = company({ world, fly, geos, step, look, say, roomy });
 
   // ---- small birds that live in flocks: on the ground they hop, peck and look up; when something comes, one goes and then all go ----
   const flock = (name, up, groups, S) => { const n = S.n, all = groups.map((g) => ({ ...g, k: 0, mode: 'down', t: 0, birds: Array.from({ length: n }, () => ({ x: g.spots[0][0] + (R() - 0.5) * S.wide, z: g.spots[0][1] + (R() - 0.5) * S.wide, y: 0, yaw: R() * TAU, s: R(), hop: R() * 3, air: false, v: 0, peck: 0 })) }));
