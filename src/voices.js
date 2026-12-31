@@ -7,7 +7,7 @@ export class Voices {
   constructor(sound) { this.s = sound; this.free = 0; this.last = {}; }
   /** kind, how far away in metres, -1 left to 1 right, loudness */
   say(kind, far, pan, k = 1) {
-    const c = this.s.c; if (!c || c.state !== 'running') return; const t = c.currentTime, reach = { cow: 95, donkey: 110, gull: 110, dog: 90, horn: 120, owl: 150, frog: 130 }[kind] || 62, near = clamp(1.04 - far / reach, 0, 1); if (near < 0.03) return;
+    const c = this.s.c; if (!c || c.state !== 'running') return; const t = c.currentTime, reach = { cow: 95, donkey: 110, gull: 110, dog: 90, horn: 120, owl: 150, frog: 130, stork: 120 }[kind] || 62, near = clamp(1.04 - far / reach, 0, 1); if (near < 0.03) return;
     const gap = { bell: 0.07, hello: 0.35, flap: 0.25 }[kind] || 0.16; if (t < this.free || t - (this.last[kind] || 0) < gap) return; this.free = t + 0.03; this.last[kind] = t;
     const end = c.createGain(), dull = c.createBiquadFilter(), side = c.createStereoPanner?.(); end.gain.value = near * near * k * 0.9; dull.type = 'lowpass'; dull.frequency.value = 900 + 7600 * near * near; end.connect(dull); if (side) { side.pan.value = clamp(pan, -1, 1) * 0.8; dull.connect(side).connect(this.s.out); } else dull.connect(this.s.out);
     this[kind]?.(t + 0.01, end); setTimeout(() => { end.disconnect(); dull.disconnect(); side?.disconnect(); }, 5000);
@@ -22,6 +22,8 @@ export class Voices {
   }
   sheep(t, end) { const f = pick(215, 330), n = pick(0.55, 0.95); this.throat(t, n, [[0, f * 0.92], [0.2, f * 1.06], [1, f * 0.88]], [[720, 4, 1.3], [1550, 6, 0.9], [2700, 6, 0.3]], 0.20, end, { shake: [pick(6.5, 8.5), 0.045], open: 0.1 }); }
   goat(t, end) { const f = pick(330, 470), n = pick(0.45, 0.8); this.throat(t, n, [[0, f], [0.15, f * 1.1], [1, f * 0.86]], [[950, 4, 1.2], [2050, 6, 0.9]], 0.17, end, { shake: [pick(10, 13), 0.06], open: 0.06 }); }
+  /** no voice at all: the two halves of the bill beaten together */
+  stork(t, end) { const c = this.s.c; let a = t, gap = pick(0.085, 0.10); for (let i = 0; i < 15; i++) { for (const [f, v] of [[pick(980, 1080), 0.10], [pick(1900, 2150), 0.05]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, a); o.frequency.exponentialRampToValueAtTime(f * 0.6, a + 0.03); g.gain.setValueAtTime(v * (0.6 + 0.4 * Math.sin(i / 15 * Math.PI)), a); g.gain.exponentialRampToValueAtTime(0.0005, a + 0.035); o.connect(g).connect(end); o.start(a); o.stop(a + 0.04); } a += gap; gap = Math.max(0.048, gap * 0.94); } }
   brown(t, end) { this.goat(t, end); }
   cow(t, end) { const f = pick(98, 128), n = pick(1.2, 1.8); this.throat(t, n, [[0, f * 0.9], [0.35, f * 1.28], [0.75, f * 1.2], [1, f * 0.8]], [[330, 3, 1.5, 560], [900, 5, 0.6]], 0.30, end, { open: 0.25, close: 0.35 }); }
   donkey(t, end) { let a = t; for (let i = 0, n = 3 + (R() * 2 | 0); i < n; i++) { this.throat(a, 0.30, [[0, 470], [1, 560]], [[1200, 4, 1], [2300, 5, 0.6]], 0.13, end, { breath: 0.5 }); this.throat(a + 0.36, 0.42, [[0, 215], [1, 165]], [[700, 3, 1.4], [1500, 5, 0.6]], 0.20, end, { shake: [22, 0.05] }); a += 0.88; } }

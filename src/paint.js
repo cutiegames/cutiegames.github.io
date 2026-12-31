@@ -241,7 +241,7 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; float chat = CRITTER * (amount > 0. ? 0. : 1.) * step(p.y, 1.8); if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; }
   else {
   float ey = iE.y < -50. ? 0. : iE.y, ex = iE.y < -50. ? 0. : iE.x;
-  if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3), at = smoothstep(.0, .6, fract(abs(ey))); b = mix(b, ex, at); a *= 1. - .6 * at; c = mix(c, .14 * sin(seed * 60. + floor(uTime * .4 + seed * 9.) * 2.4), at); if (ey < 0.) a += floor(-ey) / 20. * 1.5; q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
+  if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3), at = smoothstep(.0, .6, fract(abs(ey))); b = mix(b, ex, at); a *= 1. - .6 * at; c = mix(c, .14 * sin(seed * 60. + floor(uTime * .4 + seed * 9.) * 2.4), at); if (ey < 0.) { float dn = floor(-ey); a += dn < 30. ? dn / 20. * 1.5 : (30. - dn) / 10.; } /* from 30 on: thrown back */ q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
   else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
   else if (part < 3.5) q = spinZ(q, .10 * sin(t * 3.1 + p.x * 3.) + wind * .16 * sin(uTime * 14. + p.x * 5.));
   else if (part < 5.5) { float ph = walk + (part < 4.5 ? 0. : 3.1416);
