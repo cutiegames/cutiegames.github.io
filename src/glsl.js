@@ -63,6 +63,7 @@ float sunShadow(vec3 w, vec3 n) {
   vec4 c = uShadowMat * vec4(w + n * .12, 1.);
   vec2 far = abs(c.xy - .5) * 2.; float edge = max(far.x, far.y);
   float hill = hillShade(w); if (edge > .99 || c.z > 1. || hill < .01) return hill;
+  c.z += (.40 - .32 * (1. - max(dot(n, uSun), 0.))) / 399.; /* a shadow starts right under the feet; only where the light grazes it needs more room */
   c.xy += (texture(uDab, (w.xz + w.y * .4) / 4.).rg - .5) * .0016;
   float s = 0.; const float T = 1.3 / 2048.;
   s += texture(uShadowTex, vec3(c.xy + vec2(-T, -T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(T * .4, -T), c.z));
