@@ -40,7 +40,7 @@ export function pelicans({ world, fly, geos }) {
   /* o runs out along the jetty, l across it; the open water where they swim begins beyond the last boat */
   const N = 5, all = Array.from({ length: N }, (_, i) => { const wet = i > 2, o = wet ? 29 + i * 1.7 : 6 + i * 6.3, l = wet ? (i - 3.5) * 5 : 0.3 * (i - 1), [x, z] = at(o, l); return { i, s: (i * 0.381) % 1, o, l, x, z, y: wet ? 0 : DECK, yaw: i * 2.1, v: 0, w: 0, wet, mode: wet ? 'swim' : 'stand', t: 3 + i * 4, act: '', a: 0, dip: 0, toss: 0, look: 0, ph: 0.01, pitch: 0, bank: 0, beat: 0 }; });
   const spare = (b, o, l) => all.every((c) => c === b || c.mode === 'fly' || hypot(c.o - o, c.l - l) > 0.95), ANGLERS = [[22, 1], [15, -1], [9, 1], [3, -1]];
-  const aim = (b) => { for (let q = 0; q < 12; q++) { if (b.wet) { const o = 27 + any() * 12, l = (any() - 0.5) * 20, [x, z] = at(o, l); if (H(x, z) < -0.7 && spare(b, o, l)) return [o, l]; } else { const beg = any() < 0.55 && ANGLERS[(any() * 4) | 0], o = beg ? beg[0] + (any() < 0.5 ? 0.85 : -0.85) : 2 + any() * 21, l = beg ? beg[1] * 0.35 : (any() - 0.5) * 1.3; if (spare(b, o, l)) { b.beg = beg || null; return [o, l]; } } } return null; };
+  const aim = (b) => { for (let q = 0; q < 12; q++) { if (b.wet) { const o = 27 + any() * 12, l = (any() - 0.5) * 20, [x, z] = at(o, l); if (H(x, z) < -0.7 && spare(b, o, l)) return [o, l]; } else { const beg = any() < 0.55 && ANGLERS[(any() * 4) | 0], o = beg ? beg[0] + (any() < 0.5 ? 1.25 : -1.25) : 2 + any() * 21, l = beg ? beg[1] * 0.15 : (any() - 0.5) * 1.3; if (spare(b, o, l)) { b.beg = beg || null; return [o, l]; } } } return null; };
   /** a curve through points over the bay, walked by its length */
   const launch = (b, down) => {
     const P = [[b.x, b.y + 0.02, b.z]], put = (o, l, y) => { const [x, z] = at(o, l); P.push([x, max(y, H(x, z) + 1.6), z]); }, side = any() < 0.5 ? 1 : -1, far = 0.8 + any() * 0.5; let end;
@@ -69,7 +69,7 @@ export function pelicans({ world, fly, geos }) {
     if (b.act === 'yawn') { const u = smooth(0, 0.7, b.a) * smooth(b.T, b.T - 0.7, b.a); toss = 0.85 * u; look *= 1 - u; }
     if (b.act === 'sleep') { const u = smooth(0, 1.5, b.a) * smooth(b.T, b.T - 1.5, b.a); look = 2.5 * u * (b.i & 1 ? 1 : -1); dip = 0.40 * u + 0.01 * sin(t * 1.4); }
     const e = 1 - Math.exp(-dt * 9); b.dip += (dip - b.dip) * e; b.toss += (toss - b.toss) * e; b.look += (look - b.look) * (1 - Math.exp(-dt * 5)); b.w += (clamp(wrapPi(want - b.yaw) * 2, -1.3, 1.3) - b.w) * min(1, dt * 4); b.yaw += b.w * dt; b.v += (go - b.v) * min(1, dt * (b.wet ? 1.1 : 4)); b.x += sin(b.yaw) * b.v * dt; b.z += cos(b.yaw) * b.v * dt;
-    const rx = b.x - jx, rz = b.z - jz; b.o = rx * dx + rz * dz; b.l = -rx * dz + rz * dx; if (!b.wet && (abs(b.l) > 0.95 || b.o < 0.5 || b.o > 23)) { b.l = clamp(b.l, -0.95, 0.95); b.o = clamp(b.o, 0.5, 23); [b.x, b.z] = at(b.o, b.l); }
+    const rx = b.x - jx, rz = b.z - jz; b.o = rx * dx + rz * dz; b.l = -rx * dz + rz * dx; if (!b.wet && (abs(b.l) > 0.95 || b.o < 0.5 || b.o > 23.3)) { b.l = clamp(b.l, -0.95, 0.95); b.o = clamp(b.o, 0.5, 23.3); [b.x, b.z] = at(b.o, b.l); }
     if (b.wet) { const y = level(b.x, b.z) - 0.37 * SIZE; b.y += (y - b.y) * min(1, dt * 6); } else { b.y = DECK; b.ph = (b.ph + b.v * dt * 12.5) % (TAU * 64) + 1e-4; }
   };
   const step = (q) => (q > 0 ? 1 : 0), home = at(16, 0);
