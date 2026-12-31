@@ -268,7 +268,7 @@ const PLACE = /* glsl */ `
   #endif
   vec3 o = iA.xyz; float s = iA.w, seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; if (doing == 5.) seed = fract(seed); vec3 tint = iC; float gait = iE.z != 0. && STRIDE_ON == 1 ? iE.z : uTime * (doing == 3. ? 13. : 7.) + seed * 9.;
   #if GRAZE
-    float down = STRIDE_ON == 1 ? (iE.z != 0. ? floor(abs(iE.y)) / 20. : step(1.5, doing) * step(doing, 2.5)) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
+    float down = STRIDE_ON == 1 ? (iE.y < -29.5 && iE.y > -50. ? 0. /* head thrown back */ : iE.z != 0. ? floor(abs(iE.y)) / 20. : step(1.5, doing) * step(doing, 2.5)) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
   #endif
   animate(p, n, seed, gait, doing == 0. ? STRIDE : doing == 3. ? STRIDE * 1.45 : 0., 0.); vec3 loc = p;
   #if GRAZE && STRIDE_ON
