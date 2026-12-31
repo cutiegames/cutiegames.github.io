@@ -1,4 +1,5 @@
 // Seven villages, each with its own colours and its own thing in the middle.
+import { fountain } from './fountain.js';
 import { THREE, Mesher, U, material } from './engine.js';
 import { placeLandmarks } from './landmarks.js';
 import { placeFarms } from './farms.js';
@@ -59,7 +60,6 @@ function house(m, h, s, R, plants, lights) {
 }
 const umbrella = (m, x, y, z, c, r = 1.35) => { m.cyl(x, y + 1.2, z, 0.035, 0.035, 2.4, WOOD, 9, 0.6, undefined, 6); for (let i = 0; i < 10; i++) { const g = new THREE.ConeGeometry(r, 0.5, 2, 1, true, (i / 10) * TAU, TAU / 10); m.at(x, y + 2.35, z, g, i & 1 ? W : c, 6, 0.8); } };
 export { umbrella, pot, FLOWERS, church, dome, gable, windmill, windowAt };
-function fountain(m, x, y, z) { m.cyl(x, y + 0.3, z, 2.1, 2.0, 0.6, W, 5, 0.9, undefined, 24); m.cyl(x, y + 0.56, z, 1.75, 1.75, 0.1, [0.42, 0.74, 0.80], 11, 0.3, undefined, 24); m.cyl(x, y + 1.0, z, 0.25, 0.18, 1.2, W, 3, 0.8); m.cyl(x, y + 1.6, z, 0.4, 0.95, 0.25, W, 3, 0.9, undefined, 18); m.cyl(x, y + 1.74, z, 0.85, 0.85, 0.05, [0.50, 0.80, 0.84], 11, 0.2, undefined, 18); m.ball(x, y + 2.0, z, 0.16, 0.3, 0.16, [0.80, 0.93, 0.96], 11, 0.3); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; m.tube([[x + Math.cos(a) * 0.9, y + 1.7, z + Math.sin(a) * 0.9], [x + Math.cos(a) * 1.15, y + 1.45, z + Math.sin(a) * 1.15], [x + Math.cos(a) * 1.25, y + 0.6, z + Math.sin(a) * 1.25]], 0.03, [0.86, 0.96, 0.97], 11, 0, 5); } }
 function church(m, c, big = 1, wall = W) { m.push(0, 0, 0, 0, 0, 0, big); m.box(0, -0.8, 0, 6.8, 2, 8.4, W, 3, 0.6); m.rounded(0, 2.1, 0, 6.2, 4.2, 7.8, 0.2, wall, 3, 1); m.rounded(0, 4.6, -0.8, 4.6, 1.5, 4.6, 0.2, wall, 3, 1); dome(m, 0, 5.1, -0.8, 2.1, c); // buttresses, arched windows and a painted foot along the sides, a round apse behind
   m.rounded(0, 0.32, 0, 6.34, 1.0, 7.94, 0.1, c.map((v) => v * 0.45 + 0.53), 3, 0.7); for (const sd of [1, -1]) { for (const z of [-3.3, -1.1, 1.1, 3.3]) m.box(sd * 3.22, 1.5, z, 0.5, 3.4, 0.55, wall, 3, 0.8, [0, 0, sd * 0.10]); for (const z of [-2.2, 0, 2.2]) { m.box(sd * 3.1, 2.3, z, 0.12, 1.3, 0.85, W, 3, 0.6); m.cyl(sd * 3.1, 2.95, z, 0.42, 0.42, 0.12, W, 3, 0.5, [0, 0, Math.PI / 2], 14); m.box(sd * 3.15, 2.3, z, 0.1, 1.15, 0.6, [0.36, 0.55, 0.72], 1, 0.5); m.cyl(sd * 3.15, 2.87, z, 0.3, 0.3, 0.1, [0.36, 0.55, 0.72], 1, 0.4, [0, 0, Math.PI / 2], 12); } }
   m.box(0, 4.24, 0, 6.5, 0.16, 8.1, W, 3, 0.7); m.cyl(0, 1.5, -3.9, 1.7, 1.7, 3.9, wall, 3, 1, undefined, 18); m.ball(0, 3.42, -3.9, 1.7, 1.0, 1.7, c, 11, 1); for (let k = 0; k < 3; k++) m.box(0, -0.1 - k * 0.2, 4.3 + k * 0.35, 2.8 + k * 0.5, 0.2, 0.75, W, 3, 0.6);
