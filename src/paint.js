@@ -234,7 +234,8 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
 #if HERO
   hero(p, n, seed, wind); return;
 #endif
-  float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; return; }
+  float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; float chat = CRITTER * (amount > 0. ? 0. : 1.) * step(p.y, 1.8); if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; }
+  else {
   float ey = iE.y < -50. ? 0. : iE.y, ex = iE.y < -50. ? 0. : iE.x;
   if (part < 1.5) { float a = .10 * sin(t * .9) + .05 * sin(t * 2.3), b = .28 * sin(t * .37 + sin(t * .21) * 2.), c = .09 * sin(t * 1.3), at = smoothstep(.0, .6, fract(abs(ey))); b = mix(b, ex, at); a *= 1. - .6 * at; c = mix(c, .14 * sin(seed * 60. + floor(uTime * .4 + seed * 9.) * 2.4), at); if (ey < 0.) a += floor(-ey) / 20. * 1.5; q = spinY(spinX(spinZ(q, c), a), b); n = spinY(n, b); }
   else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
@@ -248,12 +249,13 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   else if (part < 7.5) { float l = length(q); q += vec3(sin(uTime * 7. + l * 6.) * .12, sin(uTime * 9. + l * 7. + 1.) * .16, 0.) * l * (.35 + wind); }
   else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7);
   else if (part > 13.5 && part < 14.5) q = spinX(q, iE.y < -50. ? -60. - iE.y : 0.);
-  else if (part > 11.5 && part < 13.5) { float sd = part < 12.5 ? 1. : -1., up = floor(abs(iE.y)) / 20. * (sd > 0. && iE.y > 0. ? 1. : 0.); q = spinX(q, -sd * sin(walk) * amount * .75 * (1. - up) + .06 * sin(t * 1.1)); float a = sd * up * (2.45 + .36 * sin(uTime * 9.5 + seed * 20.)); q = spinZ(q, a); n = spinZ(n, a); }
+  else if (part > 11.5 && part < 13.5) { float sd = part < 12.5 ? 1. : -1., up = floor(abs(iE.y)) / 20. * (sd > 0. && iE.y > 0. ? 1. : 0.); q = spinX(q, -sd * sin(walk) * amount * .75 * (1. - up) + .06 * sin(t * 1.1)); { /* talking with the hands, or a sip: up for a moment, each at its own time */ float w = t * .37 + (sd > 0. ? 0. : 2.4), g = smoothstep(.62, .92, sin(w + 1.7 * sin(t * .13))) * chat * (1. - up); q = spinX(q, -g * (.62 + .10 * sin(t * 6.3))); } float a = sd * up * (2.45 + .36 * sin(uTime * 9.5 + seed * 20.)); q = spinZ(q, a); n = spinZ(n, a); }
 #if BOAT
   else if (part < 10.5) q = spinY(q, iC.x * (.95 + .04 * sin(uTime * 2.3 + seed * 30.))) * vec3(iC.x > 0. ? 1. : -1., 1., 1.);
 #endif
 
-  p = aPivot + q;
+  p = aPivot + q; }
+  if (chat > 0.) { /* they lean toward each other, sit back, and shake with laughter now and then */ float y2 = p.y * p.y, joke = smoothstep(.90, .99, sin(t * .21)); p.xz += y2 * vec2(.030 * sin(t * .53), .038 * sin(t * .41 + 1.)); p.y *= 1. + joke * .022 * sin(t * 15.); }
 }`;
 const PLACE = /* glsl */ `
 #ifdef INST
