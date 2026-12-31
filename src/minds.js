@@ -4,7 +4,8 @@
 import { TAU, clamp, wrapPi, smooth, rng } from './util.js';
 import { U } from './engine.js';
 import { shoreAt, coast, beachiness } from './world.js';
-import { crab as crabShape, KIND, INK, WHITE } from './animals.js';
+import { crab as crabShape } from './night-shapes.js';
+import { KIND, INK, WHITE } from './animals.js';
 import { quad } from './beasts.js';
 import { bird } from './birds.js';
 

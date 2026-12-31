@@ -122,5 +122,4 @@ export function stand(k, wear = {}) {
   m.push(0, 1.22, 0.03).begin(1); head(m, k, wear); m.end().pop(); return m.build();
 }
 export function sitting(k, wear, arms) { const m = new Mesher(); sit(m, k, wear, arms); return m.build(); }
-export function crab() { const m = new Mesher(), c = [0.95, 0.42, 0.30]; m.ball(0, 0.13, 0, 0.19, 0.10, 0.14, c, 11, 0.8); for (const sd of [1, -1]) { for (let i = 0; i < 3; i++) m.tube([[0.15 * sd, 0.12, -0.06 + i * 0.06], [0.28 * sd, 0.15, -0.09 + i * 0.09], [0.33 * sd, 0, -0.10 + i * 0.10]], 0.015, c, 0, 0.5, 4); m.push(0.17 * sd, 0.14, 0.09).begin(8); m.tube([[0, 0, 0], [0.09 * sd, 0.07, 0.07]], 0.02, c, 0, 0.5, 4); m.ball(0.10 * sd, 0.12, 0.09, 0.07, 0.085, 0.045, c, 11, 0.7); m.end().pop(); m.cyl(0.05 * sd, 0.24, 0.08, 0.01, 0.01, 0.08, c, 0, 0, undefined, 4); m.ball(0.05 * sd, 0.29, 0.08, 0.032, 0.036, 0.032, INK, 10, 0.2, undefined, 8); } return m.build(); }
 export { INK, WHITE, PINK };
