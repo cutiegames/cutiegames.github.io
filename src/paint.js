@@ -3,7 +3,10 @@ import { THREE, U, material } from './engine.js';
 import { SIZE, ROAD_HALF } from './world.js';
 import { CLOUDS } from './sky.js';
 
+const OUTSIDE = /* glsl */ `bool outside(vec2 at) { /* well outside the picture, seen on the map: such a clump is dropped before it costs anything */ vec2 f = -vec2(viewMatrix[0].z, viewMatrix[2].z), r = vec2(viewMatrix[0].x, viewMatrix[2].x), d = at - uCam.xz; float l = length(f); if (l < .75) return false; f /= l; float along = dot(d, f); return along < -5. || abs(dot(d, r)) > (max(along, 0.) + 5.) * 1.45 / projectionMatrix[0][0]; }
+`;
 const MEADOW = /* glsl */ `
+
 vec4 lodN(vec2 p, float m) { return textureLod(uNoise, p / m, 2.); }
 // Broad washes of the open land; grass blades take their colour from here too. lush 0..1 turns it to forest floor.
 vec3 meadow(vec2 p, vec2 slope, float lush, float rough) {
@@ -386,8 +389,8 @@ export function cardMaterial(shadow) {
 
 /** Grass and meadow flowers: a carpet that travels with the eye; every clump finds its own ground. */
 export function grassMaterial(flowers, T, afar = false) {
-  return material(MEADOW + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT, vS;
-  void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
+  return material(MEADOW + OUTSIDE + /* glsl */ `in vec3 aTip; in vec3 iG; out vec3 vC, vN, vW; out float vT, vS;
+  void main() { vec2 q = iG.xy, w = q + floor((uCam.xz - q) / ${T}. + .5) * ${T}.; if (distance(w, uCam.xz) > ${(T / 2).toFixed(1)} || outside(w)) { gl_Position = vec4(2., 2., 2., 1.); vC = vN = vW = vec3(0.); vT = vS = 0.; return; } vec4 f = fieldAt(w), m = maskAt(w); float h = f.r, r = distance(w, uCam.xz), sl = length(f.gb); vec4 nz = lodN(w, 34.), patchy = lodN(w + 70., 71.);
     float crop = m.a * 255. / 80., grow = smoothstep(${ROAD_HALF} + 1.1, ${ROAD_HALF} + 2.6, f.a + (nz.r - .5) * 3.) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(w)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.75, .55, sl) * (crop > .5 ? .35 : 1. - .97 * smoothstep(.08, .26, crop));
     float s = grow * smoothstep(${T / 2}., ${(T * (afar ? 0.30 : 0.36)).toFixed(2)}, r)${afar ? ' * smoothstep(' + (flowers ? '23., 39.' : '48., 70.') + ', r) * mix(1.35, 2.1, smoothstep(40., 100., r))' : ''}; ${flowers ? 's *= step(.0, patchy.g - .47 + (iG.z - .5) * .16 + .10 * smoothstep(9., 5., f.a)) * (crop > .5 ? 0. : 1.) * (1. - .7 * m.b);' : 's *= mix(1., .65, m.b);'} s *= .7 + .6 * fract(iG.z * 7.7);
     vec3 p = position; float a = iG.z * 40.; vec2 xz = rot(p.xz, a); float g = sin(uTime * 1.7 + w.x * .23 + w.y * .17) + .6 * sin(uTime * 3.3 + w.x * .9); vec2 push = w - uVan.xy; float pl = length(push), fl = smoothstep(2.4, 1.1, pl); s *= 1. - .72 * treadAt(w).x;
@@ -399,9 +402,9 @@ export function grassMaterial(flowers, T, afar = false) {
 }
 /** kind 0: blades close by, 1: broader ones further off. The carpet slides along ahead of the eye; every tuft keeps its own spot on the ground. */
 export function bladeMaterial(T, inner, outer, thick, tall) {
-  return material(MEADOW + /* glsl */ `in vec4 aBlade; in vec4 iG; uniform vec2 uMid; uniform float uThin; out vec3 vRoot, vTip, vN, vW; out vec3 vT;
+  return material(MEADOW + OUTSIDE + /* glsl */ `in vec4 aBlade; in vec4 iG; uniform vec2 uMid; uniform float uThin; out vec3 vRoot, vTip, vN, vW; out vec3 vT;
   void main() { gl_Position = vec4(2., 2., 2., 1.); vRoot = vTip = vW = vec3(0.); vN = vec3(0., 1., 0.); vT = vec3(0.);
-    vec2 mid = iG.xy + floor((uMid - iG.xy) / ${T}. + .5) * ${T}., at = mid + rot(aBlade.xy, iG.z); float seed = fract(iG.w + aBlade.w * 7.31), away = distance(uCam.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.y)) / ${(T / 2).toFixed(1)}; if (border > 1.) return;
+    vec2 mid = iG.xy + floor((uMid - iG.xy) / ${T}. + .5) * ${T}., at = mid + rot(aBlade.xy, iG.z); float seed = fract(iG.w + aBlade.w * 7.31), away = distance(uCam.xz, at), border = max(abs(at.x - uMid.x), abs(at.y - uMid.y)) / ${(T / 2).toFixed(1)}; if (border > 1. || outside(at)) return;
     float size = smoothstep(1., .84, border) * smoothstep(${(inner * 0.72).toFixed(1)}, ${inner.toFixed(1)} + .01, away + seed * 3.) * (1. - smoothstep(${(outer * 0.76).toFixed(1)}, ${outer.toFixed(1)}, away + seed * 5.)); if (size < .03) return;
     vec4 f = fieldAt(at), m = maskAt(at); float h = f.r, sl = length(f.gb); vec4 nz = lodN(at, 34.), tuft = lodN(at + 70., 19.); float crop = m.a * 255. / 80.;
     size *= smoothstep(${ROAD_HALF} + .9, ${ROAD_HALF} + 2.4, f.a + (nz.r - .5) * 3. + (seed - .5) * .8) * smoothstep(.55, .3, m.g) * smoothstep(2.5, 3.2, laneAt(at)) * smoothstep(2.6, 3.4, h + (nz.r - .5) * 1.5) * smoothstep(.78, .56, sl) * (crop > .5 ? .35 : 1. - .97 * smoothstep(.08, .26, crop)) * mix(1., .72, m.b); size *= smoothstep(.35, 1.5, distance(uCam, vec3(at.x, h + .2, at.y))); if (size < .05) return;
