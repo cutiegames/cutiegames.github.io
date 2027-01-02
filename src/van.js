@@ -19,7 +19,7 @@ export class Van {
     // raccoon and cat in front; dog, rabbit and duck behind them, a little higher
     this.friends = [[0.425, 0.85, 0.62, 0.95], [-0.43, 0.85, 0.58, 0.95], [-0.545, 1.06, -0.60, 0.92], [0.0, 1.00, -0.56, 0.86], [0.545, 1.06, -0.60, 0.90]].map(([x, y, z, s], i) => { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); this.tilt.add(g); const mesh = add(make(MAKE[i]), g, undefined, 1); mesh.pose.x = 0.13 + i * 0.17; return { g, mesh, y, v: 0, o: 0, k: 1 + i * 0.13, mood: new Mood(i, mesh.material.uniforms.uFace.value) }; });
   }
-  detail(low) { if (low === this.low) return; this.low = low; for (const [a] of this.parts) if (a.forms) a.geometry = a.forms[low ? 1 : 0]; }
+  detail(low) { if (low === this.low) return; this.low = low; for (const [a] of this.parts) if (a.forms && !a.own) a.geometry = a.forms[low ? 1 : 0]; }
   /** Changing the wheels: one set shrinks into the hub while the other grows out of it. */
   wheelsFor(race, dt) {
     this.raceOn = race; const to = race ? 1 : 0; if (this.swap !== to) this.swap += Math.sign(to - this.swap) * Math.min(dt * 1.9, Math.abs(to - this.swap)); const t = this.swap, back = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2, a = Math.max(back(Math.min(Math.max(1 - t * 2, 0), 1)), 0.01), b = Math.max(back(Math.min(Math.max(t * 2 - 1, 0), 1)), 0.01);

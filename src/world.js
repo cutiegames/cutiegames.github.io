@@ -371,7 +371,7 @@ export function buildWorld(raw = rawRows(0, NZ)) {
   // sea walls along cliffs, lamps and benches in villages
   const walls = [], lamps = [], benches = [];
   for (let i = 0; i < coastRoad.n; i += 1) { const x0 = coastRoad.x[i], z0 = coastRoad.z[i], [tx, tz] = coastRoad.tan(i), sg = coast(x0 - tz * 6, z0 + tx * 6) < coast(x0 + tz * 6, z0 - tx * 6) ? 1 : -1, x = x0 - tz * 5.5 * sg, z = z0 + tx * 5.5 * sg, b = beachiness(x0, z0);
-    if (b < 0.45 && sample(roadDist, x, z) > 5.0 && noise(i / 26, 9.1) > -0.32 && coastRoad.main[i] > 14 && sample(laneDist, x, z) > LANE + 1.2) { walls.push([x, coastRoad.y[i], z, Math.atan2(tx, tz), R()]); addSolid({ x, z, hw: 0.35, hd: 1.05, rot: Math.atan2(tx, tz) }); } }
+    if (b < 0.45 && sample(roadDist, x, z) > 5.0 && noise(i / 26, 9.1) > -0.32 && coastRoad.main[i] > 14 && sample(laneDist, x, z) > LANE + 1.2) { walls.push([x, coastRoad.y[i], z, Math.atan2(tx, tz), R()]); addSolid({ x, z, hw: 0.35, hd: 1.05, rot: Math.atan2(tx, tz), top: coastRoad.y[i] + 0.9 }); } }
   for (const v of VILLAGES) for (let s = -78; s <= 78; s += 26) { const r = v.road, i = ((v.i + (s >> 1)) % r.n + r.n) % r.n, [tx, tz] = r.tan(i), sd = (s / 26) & 1 ? 1 : -1, x = r.x[i] - tz * 5.6 * sd, z = r.z[i] + tx * 5.6 * sd; if (sample(roadDist, x, z) < 5 || sample(laneDist, x, z) < 3) continue; lamps.push([x, heightAt(x, z), z, Math.atan2(tz * sd, -tx * sd)]); addSolid({ x, z, r: 0.2 }); }
 
   // a zebra crossing by every square, where the road is clear of side roads

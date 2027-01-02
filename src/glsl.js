@@ -7,7 +7,7 @@ export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 #define TAU 6.2831853
 #define sat(x) clamp(x, 0., 1.)
-uniform float uTime, uGlow, uNight, uMist, uReach, uPx, uVanY; uniform vec4 uBeam, uCars[3]; // van place, way it points
+uniform float uTime, uGlow, uNight, uMist, uReach, uPx, uVanY; uniform vec4 uBeam, uCars[3], uMe; uniform vec3 uFeet[5]; /* uMe: whoever leads, the van or someone on foot; w says van */ // van place, way it points
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
@@ -16,7 +16,7 @@ vec2 shiver(vec2 root) { if (uKnock.w <= 0. || distance(root, uKnock.xy) > .6) r
 uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill, uTread, uFarShade;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
-bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
+bool hides(vec3 w, float rough) { vec3 v = uMe.xyz + vec3(0., 1.2, 0.) - uCam, q = w - uCam; float l = length(v); if (l < 4. - 2. * (1. - uMe.w) || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - mix(1., 3.2, uMe.w) && length(q - v * t) + rough * 1.6 < mix(.5 + .6 * uMe.w, 1. + 1.3 * uMe.w, sat(t / (l - mix(1., 3.2, uMe.w)))); }
 const vec2 SPAN = vec2(${SX}., ${SZ}.); // metres the maps of the island cover
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -61,6 +61,7 @@ void put(vec3 c, vec3 n, float id, float ink, float kind) {
 float dark(vec2 r, vec2 a, vec2 box, vec2 tyre) { vec2 b = abs(vec2(dot(r, vec2(a.y, -a.x)), dot(r, a))), q = max(b - box, 0.), t = (b - tyre) * vec2(1., .72); return .56 * exp(-dot(q, q) * 7.) + .66 * exp(-dot(t, t) * 13.); }
 vec3 beneath(vec3 c, vec3 p, vec3 n, float wob) { if (n.y < .55) return c; vec2 r = p.xz - uBeam.xy; float k = 0.; if (dot(r, r) < 8.) k = dark(r, uBeam.zw, vec2(.62, 1.62), vec2(.90, 1.28)) * smoothstep(.75, .12, uVanY - textureLod(uField, uBeam.xy / SPAN + .5, 0.).r);
   for (int i = 0; i < 3; i++) { r = p.xz - uCars[i].xy; if (dot(r, r) < 7.) k = max(k, dark(r, uCars[i].zw, vec2(.50, 1.30), vec2(.72, 1.08))); } /* and under the others on the road */
+  if (uMe.w < .5 && distance(p.xz, uMe.xz) < 16.) for (int i = 0; i < 5; i++) { r = p.xz - uFeet[i].xy; k = max(k, .62 * exp(-dot(r, r) * 9.) * uFeet[i].z); } /* and under whoever walks */
   if (k < .01 || abs(p.y - textureLod(uField, p.xz / SPAN + .5, 0.).r) > .24) return c; return c * mix(vec3(1.), vec3(.30, .27, .40), min(k * (1. + wob * .5), .80)); }
 // Evening light of the villages: lanterns, windows and garlands, baked as pools on the plan of the island.
 vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { c = beneath(c, p, n, wob); if (uGlow < .3) return c; c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.62, .82, 1.12), uNight * .46); /* moonlight takes the colour out, lamps put it back */ vec2 q = (p.xz + n.xz * 1.6) / SPAN + .5; float g = textureLod(uLane, q, 0.).g;
