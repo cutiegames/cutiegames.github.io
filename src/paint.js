@@ -212,8 +212,8 @@ export function skyMaterial() {
 // ---- things ----
 const MOVE = /* glsl */ `
 in vec3 aCol, aMat, aPivot; /* short whole numbers, see pack() in engine.js */
-#define aCol (aCol / 4096.)
-#define aMat (aMat / 256.)
+#define aCol (floor(aCol * 32767. + .5) / 4096.)
+#define aMat (floor(aMat * 32767. + .5) / 256.)
 #ifdef POOL
 in float iI; uniform sampler2D uPool; vec4 iA; vec2 iB; vec3 iC, iE; void fetch() { int q = int(iI + .5) * 3; ivec2 a = ivec2(q % 1536, q / 1536); iA = texelFetch(uPool, a, 0); vec4 b = texelFetch(uPool, a + ivec2(1, 0), 0); iB = b.xy; vec4 e = texelFetch(uPool, a + ivec2(2, 0), 0); iC = vec3(b.zw, e.x); iE = e.yzw; } // iE: head turn, attention (fraction) and raised paw (whole part), stride so far
 #elif defined(INST)

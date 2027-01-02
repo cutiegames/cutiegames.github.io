@@ -55,8 +55,9 @@ const radius = (x, z) => Math.hypot(x, z - spine(x)), ring = (a, r) => { const x
 const pick = (t, f) => { const i = f | 0, k = f - i; return t[i % RES] * (1 - k) + t[(i + 1) % RES] * k; };
 
 /** Metres inland from the waterline (negative at sea). */
+let around = 0; // and the place along the shore that belongs to it
 export function coast(x, z) {
-  const f = polar(x, z), r = radius(x, z), R = pick(shape, f), s = pick(slope, f) / R;
+  const f = (around = polar(x, z)), r = radius(x, z), R = pick(shape, f), s = pick(slope, f) / R;
   const near = smooth(220, 60, Math.abs(R - r)), e = (R - r) / Math.sqrt(1 + s * s), deep = smooth(50, 300, e);
   return (deep > 0 ? lerp(e, pick(broad, f) - r, deep) : e) + (near > 0 ? near * (fbm(x / 95 + 3, z / 95, 3) * 24 + (1 - pick(beachT, f)) * fbm(x / 21, z / 21 + 8, 2) * 9) : 0);
 }
@@ -68,7 +69,7 @@ export const shoreT = (t, want = 0) => shoreAt(angOf(t * DEG), want);
 
 let inland = 0; // what coast() said for the last height that was asked
 function wildHeight(x, z) {
-  const f = polar(x, z), d = (inland = coast(x, z)), b = pick(beachT, f), hc = pick(cliffT, f);
+  const d = (inland = coast(x, z)), f = around, b = pick(beachT, f), hc = pick(cliffT, f);
   const beach = d < 0 ? Math.max(d < -32 ? -1.92 + (d + 32) * 0.12 : d * 0.06, -14) : d < 34 ? d * 0.068 : 2.3 + (Math.min(d, 110) - 34) * 0.05 + smooth(34, 70, d) * 2.2;
   // tall cliffs fall in two steps with a ledge between
   const dc = d < -3 || d > 25 ? d : d + fbm(x / 9, z / 9, 2) * 3 + fbm(x / 34 + 4, z / 34, 2) * 5, tall = smooth(26, 40, hc), step = lerp(smooth(-3, 6.5, dc), 0.56 * smooth(-3, 5, dc) + 0.44 * smooth(8.5, 15, dc), tall);
@@ -120,11 +121,17 @@ function planIslets() {
   return out;
 }
 
-export function buildWorld() {
+/** The untouched land for some rows of the grid: heights, and metres inland. Each row stands by itself, so several workers can share them (see crew.js). */
+export function rawRows(from, to) {
+  const h = new Float32Array((to - from) * NX), d = new Float32Array((to - from) * NX).fill(-99); let o = 0;
+  for (let j = from; j < to; j++) for (let i = 0; i < NX; i++, o++) { const x = (i + 0.5) * CELL - HX, z = (j + 0.5) * CELL - HZ; if (radius(x, z) > pick(shape, polar(x, z)) + 130) h[o] = -14; else { h[o] = wildHeight(x, z); d[o] = inland; } }
+  return [h, d];
+}
+
+export function buildWorld(raw = rawRows(0, NZ)) {
   const R = rng(77);
-  const ALL = NX * NZ, heights = new Float32Array(ALL), inshore = new Float32Array(ALL).fill(-99), roadDist = new Float32Array(ALL).fill(99), laneDist = new Float32Array(ALL).fill(99), ao = new Float32Array(ALL), pave = new Float32Array(ALL), lush = new Float32Array(ALL), field = new Uint8Array(ALL);
+  const ALL = NX * NZ, [heights, inshore] = raw, roadDist = new Float32Array(ALL).fill(99), laneDist = new Float32Array(ALL).fill(99), ao = new Float32Array(ALL), pave = new Float32Array(ALL), lush = new Float32Array(ALL), field = new Uint8Array(ALL);
   const X = (i) => (i + 0.5) * CELL - HX, Z = (j) => (j + 0.5) * CELL - HZ, col = (x) => clamp(((x + HX) / CELL) | 0, 0, NX - 1), row = (z) => clamp(((z + HZ) / CELL) | 0, 0, NZ - 1);
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X(i), z = Z(j), o = j * NX + i; if (radius(x, z) > pick(shape, polar(x, z)) + 130) heights[o] = -14; else { heights[o] = wildHeight(x, z); inshore[o] = inland; } }
   const sample = (a, x, z) => {
     const u = clamp((x + HX) / CELL - 0.5, 0, NX - 1.001), v = clamp((z + HZ) / CELL - 0.5, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * NX + i;
     return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + NX] * (1 - f) + a[o + NX + 1] * f) * g;

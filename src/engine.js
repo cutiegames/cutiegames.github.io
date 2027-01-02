@@ -1,3 +1,4 @@
+import { Triples } from './quick.js';
 import * as THREE from 'three';
 import { COMMON, FRAG, FULL_VS } from './glsl.js';
 THREE.ColorManagement.enabled = false;
@@ -24,16 +25,19 @@ export const clearShelf = () => shelf.clear();
 /** Once the graphics card has a shape, our own copy of it is only weight: let it go. For shapes that never change and are never thrown away. */
 export function spent(g) { const drop = function () { this.array = new this.array.constructor(0); }; for (const k in g.attributes) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); return g; }
 
-/** Corners in 32 bytes in place of 60: place, direction (bytes), colour and kind (short whole numbers, see MOVE in paint.js), and a pivot only for what moves. */
-export function pack(g, p, n, c, a, v, order) {
-  const N = order ? order.length : p.length / 3, P = new Float32Array(N * 3), D = new Int8Array(N * 4), C = new Int16Array(N * 4), M = new Int16Array(N * 4), V = v ? new Float32Array(N * 3) : null;
+/** Corners in 32 bytes in place of 60: place, direction (bytes), colour and kind (short numbers in the -1 to 1 form every card reads by itself: any other form makes Windows translate each paint a second time at its first use; see MOVE in paint.js), and a pivot only for what moves. */
+export function pack(g, p, n, c, a, v, order, count = p.length / 3) {
+  const N = order ? order.length : count, P = new Float32Array(N * 3), D = new Int8Array(N * 4), C = new Int16Array(N * 4), M = new Int16Array(N * 4), V = v ? new Float32Array(N * 3) : null;
   for (let i = 0; i < N; i++) { const q = (order ? order[i] : i) * 3, o = i * 3, k = i * 4; P[o] = p[q]; P[o + 1] = p[q + 1]; P[o + 2] = p[q + 2]; for (let e = 0; e < 3; e++) { D[k + e] = Math.round(n[q + e] * 127); C[k + e] = Math.round(c[q + e] * 4096); M[k + e] = Math.round(a[q + e] * 256); } if (V) { V[o] = v[q]; V[o + 1] = v[q + 1]; V[o + 2] = v[q + 2]; } }
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4)); if (V) g.setAttribute('aPivot', new THREE.BufferAttribute(V, 3)); return g;
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4, true)); if (V) g.setAttribute('aPivot', new THREE.BufferAttribute(V, 3)); return g;
 }
+
+/** The ball around a shape, as three.js measures it, without its detours. */
+function ball(g) { const p = g.attributes.position.array; let a = 1e9, b = 1e9, c = 1e9, d = -1e9, e = -1e9, f = -1e9, r = 0; for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > e) e = y; if (z < c) c = z; if (z > f) f = z; } const x = (a + d) / 2, y = (b + e) / 2, z = (c + f) / 2; for (let i = 0; i < p.length; i += 3) { const u = p[i] - x, v = p[i + 1] - y, w = p[i + 2] - z, q = u * u + v * v + w * w; if (q > r) r = q; } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), p.length ? Math.sqrt(r) : 0); }
 
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
-  constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.j = []; this.h = []; this.big = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
+  constructor() { this.p = new Triples(); this.n = new Triples(); this.c = new Triples(); this.a = new Triples(); this.v = new Triples(); this.i = []; this.j = []; this.h = []; this.big = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
   get m() { return this.stack[this.stack.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1) { const e = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')); e.scale(new THREE.Vector3(s, s, s)); e.setPosition(x, y, z); this.stack.push(this.m.clone().multiply(e)); return this; }
   pop() { this.stack.pop(); return this; }
@@ -41,18 +45,18 @@ export class Mesher {
   begin(part) { this.part = part; const q = new THREE.Vector3().applyMatrix4(this.m); this.pivot = [q.x, q.y, q.z]; return this; }
   end() { this.part = 0; this.pivot = [0, 0, 0]; return this; }
   add(geo, col, mat = 0, ink = 1, fn, sx = 1, sy = 1, sz = 1) {
-    const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = P.length, base = this.p.length / 3, m = this.m, e = m.elements, k = nm.getNormalMatrix(m).elements, { p, n: no, c: co, a, v } = this, part = this.part, [v0, v1, v2] = this.pivot, even = sx === 1 && sy === 1 && sz === 1;
-    for (let i = 0; i < n; i += 3) {
+    const P = geo.attributes.position.array, N = geo.attributes.normal.array, n = P.length, base = this.p.length / 3, m = this.m, e = m.elements, k = nm.getNormalMatrix(m).elements, p = this.p.room(n), no = this.n.room(n), co = this.c.room(n), a = this.a.room(n), v = this.v.room(n), part = this.part, [v0, v1, v2] = this.pivot, even = sx === 1 && sy === 1 && sz === 1;
+    for (let i = 0, o = this.p.length; i < n; i += 3, o += 3) {
       let x = P[i] * sx, y = P[i + 1] * sy, z = P[i + 2] * sz, nx = N[i], ny = N[i + 1], nz = N[i + 2], c = col; if (!even) { nx /= sx || 1e-9; ny /= sy || 1e-9; nz /= sz || 1e-9; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; }
       if (fn) { qv.set(x, y, z); wv.set(nx, ny, nz); c = fn(qv, wv) || col; x = qv.x; y = qv.y; z = qv.z; nx = wv.x; ny = wv.y; nz = wv.z; }
       const a0 = k[0] * nx + k[3] * ny + k[6] * nz, a1 = k[1] * nx + k[4] * ny + k[7] * nz, a2 = k[2] * nx + k[5] * ny + k[8] * nz, l = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2) || 1;
-      p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); no.push(a0 / l, a1 / l, a2 / l); co.push(c[0], c[1], c[2]); a.push(mat, ink, part); v.push(v0, v1, v2); } if (part) this.parts = true;
+      const o1 = o + 1, o2 = o + 2; p[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; p[o1] = e[1] * x + e[5] * y + e[9] * z + e[13]; p[o2] = e[2] * x + e[6] * y + e[10] * z + e[14]; no[o] = a0 / l; no[o1] = a1 / l; no[o2] = a2 / l; co[o] = c[0]; co[o1] = c[1]; co[o2] = c[2]; a[o] = mat; a[o1] = ink; a[o2] = part; v[o] = v0; v[o1] = v1; v[o2] = v2; } this.p.length = this.n.length = this.c.length = this.a.length = this.v.length = base * 3 + n; if (part) this.parts = true;
     let to = this.i; if (this.split) { if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox, l = Math.hypot((b.max.x - b.min.x) * sx, (b.max.y - b.min.y) * sy, (b.max.z - b.min.z) * sz) * Math.cbrt(Math.abs(m.determinant())); to = l > 3 ? this.big : l > 1.25 ? this.i : l > 0.34 ? this.j : this.h; } // small things are only drawn close by
     if (geo.index) { const q = geo.index.array; for (let i = 0; i < q.length; i++) to.push(base + q[i]); } else for (let i = 0; i < n / 3; i++) to.push(base + i);
     return this;
   }
   /** Takes in something that was already built, with its own colours; what waits for a tint gets this one. */
-  join(g, tint = [1, 1, 1]) { const A = g.attributes, m = this.m, base = this.p.length / 3, k = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(); for (let i = 0; i < A.position.count; i++) { q.fromBufferAttribute(A.position, i).applyMatrix4(m); this.p.push(q.x, q.y, q.z); q.fromBufferAttribute(A.normal, i).applyMatrix3(k).normalize(); this.n.push(q.x, q.y, q.z); const Q = 1 / 4096, r = A.aCol.getX(i) * Q; if (r < 0) this.c.push(tint[0] * -r, tint[1] * -r, tint[2] * -r); else this.c.push(r, A.aCol.getY(i) * Q, A.aCol.getZ(i) * Q); this.a.push(A.aMat.getX(i) / 256, A.aMat.getY(i) / 256, A.aMat.getZ(i) / 256); if (A.aPivot) { q.fromBufferAttribute(A.aPivot, i); this.parts = true; } else q.set(0, 0, 0); q.applyMatrix4(m); this.v.push(q.x, q.y, q.z); } for (const i of g.index.array) this.i.push(base + i); return this; }
+  join(g, tint = [1, 1, 1]) { const A = g.attributes, m = this.m, base = this.p.length / 3, k = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(); for (let i = 0; i < A.position.count; i++) { q.fromBufferAttribute(A.position, i).applyMatrix4(m); this.p.push(q.x, q.y, q.z); q.fromBufferAttribute(A.normal, i).applyMatrix3(k).normalize(); this.n.push(q.x, q.y, q.z); const Q = 32767 / 4096, K = 32767 / 256, r = A.aCol.getX(i) * Q; if (r < 0) this.c.push(tint[0] * -r, tint[1] * -r, tint[2] * -r); else this.c.push(r, A.aCol.getY(i) * Q, A.aCol.getZ(i) * Q); this.a.push(A.aMat.getX(i) * K, A.aMat.getY(i) * K, A.aMat.getZ(i) * K); if (A.aPivot) { q.fromBufferAttribute(A.aPivot, i); this.parts = true; } else q.set(0, 0, 0); q.applyMatrix4(m); this.v.push(q.x, q.y, q.z); } for (const i of g.index.array) this.i.push(base + i); return this; }
   at(x, y, z, geo, col, mat, ink, fn, r = NONE, sx, sy, sz) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn, sx, sy, sz); return this.pop(); }
   box(x, y, z, w, h, d, col, mat = 0, ink = 1, r) { return this.at(x, y, z, stock('box', () => new THREE.BoxGeometry(1, 1, 1)), col, mat, ink, null, r, w, h, d); }
   ball(x, y, z, rx, ry, rz, col, mat = 0, ink = 1, r, seg = 14, fn) { if (Mesher.low) { if (Math.max(rx, ry, rz) < 0.034) return this; seg = seg > 9 ? 7 : 5; } return this.at(x, y, z, stock('ball' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0))), col, mat, ink, fn, r, rx, ry, rz); }
@@ -65,8 +69,8 @@ export class Mesher {
   build() {
     const g = new THREE.BufferGeometry(); let order = null;
     if (this.split) { const all = []; const mark = (a) => { for (const k of a) all.push(k); return all.length; }; g.userData.big = mark(this.big); g.userData.core = mark(this.i); g.userData.mid = mark(this.j); mark(this.h); this.i = all; /* corners in the same order, so that a shader can tell small pieces by their number */ const N = this.p.length / 3, to = new Uint32Array(N).fill(4294967295), from = new Uint32Array(N); let m = 0; for (let k = 0; k < all.length; k++) { if (k === g.userData.big) g.userData.v1 = m; if (k === g.userData.core) g.userData.v2 = m; if (k === g.userData.mid) g.userData.v3 = m; const v = all[k]; if (to[v] === 4294967295) { from[m] = v; to[v] = m++; } all[k] = to[v]; } for (const k of ['v1', 'v2', 'v3']) g.userData[k] ??= m; order = from.subarray(0, m); } else g.userData.core = this.i.length;
-    pack(g, this.p, this.n, this.c, this.a, this.parts ? this.v : null, order); const count = g.attributes.position.count;
-    g.setIndex(count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return spent(g);
+    pack(g, this.p.a, this.n.a, this.c.a, this.a.a, this.parts ? this.v.a : null, order, this.p.length / 3); const count = g.attributes.position.count;
+    g.setIndex(count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); ball(g); return spent(g);
   }
 }
 
