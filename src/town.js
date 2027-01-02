@@ -7,6 +7,7 @@ import { placeSights } from './sights.js';
 import { placeCable } from './cable.js';
 import { placeRuns } from './rally.js';
 import { placeErrands, placeFerryStop } from './errands.js';
+import { placeScooters } from './scooter.js';
 import { placeFarms } from './farms.js';
 import { crownVillages, hole } from './crowns.js';
 import { solidMaterial } from './paint.js';
@@ -105,7 +106,7 @@ export function buildTown(world, scene, shadowScene) { garden = world.plants;
     for (const o of [-52, -26, 26, 52]) { const r = v.road, i = ((v.i + (o >> 1)) % r.n + r.n) % r.n, [tx, tz] = r.tan(i), y = r.y[i], L = 6.4, pt = (t) => [r.x[i] - tz * (t * 2 - 1) * L, y + 6.1 - 1.1 * (1 - (t * 2 - 1) ** 2), r.z[i] + tx * (t * 2 - 1) * L]; if ([0, 1].some((t) => { const q = pt(t); return world.roadDistAt(q[0], q[2]) < 5.4 || world.laneDistAt(q[0], q[2]) < 2.6 || world.solidsNear(q[0], q[2]).some((o) => o.hw > 1.5 && Math.hypot(o.x - q[0], o.z - q[2]) < 2.6); })) continue; m.tube([0, 0.25, 0.5, 0.75, 1].map(pt), 0.015, IRON, 0, 0.3, 4); for (const t of [0, 1]) { const q = pt(t); m.cyl(q[0], y + 2.9, q[2], 0.07, 0.05, 6.6, W, 0, 0.7, undefined, 6); world.addSolid({ x: q[0], z: q[2], r: 0.15 }); } for (let k = 1; k < 20; k++) { const q = pt(k / 20), c = pick(R, [...s.walls.slice(0, 2), ...s.wood, ...FLOWERS.slice(0, 3)]), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.2, 0, 0, 0, -0.5, 0, 0.2, 0, 0, 0.2, 0, -0.01, 0, -0.5, -0.01, -0.2, 0, -0.01]), 3)); g.computeVertexNormals(); m.push(q[0], q[1], q[2], Math.atan2(tx, tz)); m.add(g, c, 6, 0.6); m.pop(); } }
     put(m.build());
   }
-  placeLandmarks(world, put); crownVillages(world, put, STYLE); placeSights(world, put); placeCable(world, put); placeFarms(world, put, STYLE); placeRuns(world, put); placeErrands(world, put); placeFerryStop(world, put);
+  placeLandmarks(world, put); crownVillages(world, put, STYLE); placeSights(world, put); placeCable(world, put); placeFarms(world, put, STYLE); placeRuns(world, put); placeErrands(world, put); placeFerryStop(world, put); placeScooters(world, put);
   // the sea wall along the coast road: it follows the slope, with a pier now and then and at both ends
   { const S = [0.80, 0.73, 0.64], C = [0.90, 0.85, 0.76], W2 = world.walls, near = (a, b) => a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < 2.8; let m = new Mesher(), n = 0, run = 0;
     W2.forEach((q, i) => { const p = near(W2[i - 1], q) ? W2[i - 1] : null, e = near(q, W2[i + 1]) ? W2[i + 1] : null, a = p || q, b = e || q, d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, up = p || e ? (b[1] - a[1]) / d : 0, len = 2.12 * Math.hypot(1, up); run = p ? run + 1 : 0;
