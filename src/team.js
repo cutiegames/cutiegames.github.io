@@ -48,7 +48,7 @@ export class Team {
   leave() {
     this.prepare(true); const d = this.drive; d.auto = false; this.mode = 'foot'; this.parked(true); this.trail.length = 0; for (const m of this.m) { if (m.state !== 'van') continue; const from = this.seat(m.i), [x, z] = this.beside(m.i); m.b.put(x, z, atan2(x - d.x, z - d.z)); this.hop(m, from, null, 0.50 + m.i * 0.07, m.i * 0.16, 'foot'); } this.cy = d.yaw; this.cp = 0.26; this.head = d.yaw; this.idle = 9; this.sound.hopOut?.();
   }
-  parked(on) { const d = this.drive; this.world.parked = on ? [{ x: d.x, z: d.z, rot: d.yaw, hw: 0.98, hd: 2.05, yaw: d.yaw, van: 1, tall: d.y + 2.6 }] : []; }
+  parked(on) { const d = this.drive; this.vanBox = on ? [{ x: d.x, z: d.z, rot: d.yaw, hw: 0.98, hd: 2.05, yaw: d.yaw, van: 1, tall: d.y + 2.6 }] : []; this.world.parked = this.vanBox; }
   seat(i) { const g = this.van.friends[i].g; g.updateWorldMatrix(true, false); const p = this.q.setFromMatrixPosition(g.matrixWorld); return [p.x, p.y, p.z]; }
   hop(m, from, to, dur, wait, then) { m.hop = { from, to, t: -wait, dur, then, h: to ? 1.0 : 0.55 }; m.state = 'hop'; }
   enter() { const near = this.lead; this.mode = 'van'; this.ride = null; this.hop(near, [near.b.x, near.b.y + HIP, near.b.z], () => this.seat(0), 0.42, 0, 'van'); this.trail.length = 0; }

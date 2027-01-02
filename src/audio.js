@@ -44,6 +44,10 @@ export class Sound {
   boom(k) { if (!this.c || !this.on) return; const t = this.c.currentTime, lo = (this.boomF ||= this.lp(420)); this.tone(74, t, 0.9, 0.20 * k, 'sine', lo, 34); this.hiss(k * 0.34, 120, 900, 0.5, 0.7); if (k > 0.25) for (let i = 0; i < 7; i++) this.tone(1500 + Math.random() * 2200, t + 0.35 + Math.random() * 1.1, 0.03, 0.012 * k, 'triangle', this.out); }
   /** Two fingers in the mouth. */
   whistle() { if (!this.c) return; const t = this.c.currentTime; this.tone(1480, t, 0.16, 0.07, 'sine', this.out, 2250); this.tone(2250, t + 0.15, 0.30, 0.075, 'sine', this.out, 1650); this.hiss(0.05, 2600, 3800, 0.4, 0.4); }
+  whoosh(k) { this.hiss(k * 0.42, 260, 760, 0.42, 0.5); this.hiss(k * 0.2, 900, 300, 0.5, 0.4); }
+  roar() { if (!this.c) return; const t = this.c.currentTime, f = (this.roarF ||= this.lp(900)); for (const [a, v] of [[118, 0.16], [171, 0.10], [237, 0.05]]) this.tone(a, t, 1.1, v, 'sawtooth', f, a * 0.62); this.hiss(0.8, 500, 2400, 1.0, 0.7); }
+  growl(k) { if (!this.c) return; const t = this.c.currentTime, f = (this.roarF ||= this.lp(900)); for (const a of [86, 129]) this.tone(a, t, 0.7, 0.13 * k, 'sawtooth', f, a * 0.8); }
+  purr() { if (!this.c) return; const t = this.c.currentTime, f = (this.roarF ||= this.lp(900)); for (let i = 0; i < 7; i++) this.tone(92 + (i % 2) * 10, t + i * 0.11, 0.1, 0.12, 'triangle', f, 110); }
   hop(k) { if (this.c) this.tone(260, this.c.currentTime, 0.13, 0.05 * k, 'triangle', this.out, 430); }
   hopOut() { if (!this.c) return; const t = this.c.currentTime; this.tone(150, t, 0.09, 0.14, 'sine', this.out, 90); for (let i = 1; i < 5; i++) this.tone(240 + i * 30, t + i * 0.16, 0.12, 0.035, 'triangle', this.out, 380 + i * 30); }
   thud(k) { if (this.c) this.tone(120, this.c.currentTime, 0.22, 0.25 * k, 'sine', this.out, 50); }
