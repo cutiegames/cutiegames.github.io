@@ -31,3 +31,23 @@ export function runMerry(world, fly) {
   for (let i = 0; i < 9; i++) put('horse' + i, i, () => horse(COATS[i % 4]), 0, 1);
   [[0, 'bunny', { hat: [0.97, 0.86, 0.60] }], [2, 'fox', {}], [3, 'koala', {}], [5, 'cat', {}], [6, 'duck', {}]].forEach(([i, kind, wear]) => put('rider' + i, i, () => sitting(KIND[kind] || KIND.cat, wear, 'wheel'), 0.33, 0.82));
 }
+
+/* ---- its music box: a little waltz of our own in F ---- */
+const BEAT = 0.34, AIR = [[7, 1], [9, 1], [7, 1], [4, 2], [0, 1], [2, 1], [4, 1], [5, 1], [4, 3], [7, 1], [9, 1], [12, 1], [9, 2], [5, 1], [4, 1], [5, 1], [2, 1], [0, 3], [9, 2], [12, 1], [11, 1], [9, 1], [7, 1], [5, 2], [9, 1], [7, 3], [5, 1], [4, 1], [5, 1], [9, 2], [7, 1], [4, 1], [2, 1], [-1, 1], [0, 3]];
+const F = [0, 4, 7], GM = [2, 5, 9], BB = [5, 9, 12], C7 = [7, 11, 14], BARS = [F, F, GM, F, F, BB, C7, F, BB, C7, BB, C7, BB, BB, C7, F], NOTES = {}; { let k = 0; for (const [note, len] of AIR) { NOTES[k] = [note, len]; k += len; } }
+const pitch = (n) => 698.46 * Math.pow(2, n / 12);
+export class MusicBox {
+  constructor(sound) { this.s = sound; this.last = -1; }
+  /** Keeps playing while somebody is near; says how loud it is, so that the other music can step back. */
+  play(time, far, pan, quiet) {
+    const s = this.s, c = s.c; if (!c || c.state !== 'running') return 0; const t = c.currentTime, loud = s.musicOn && !quiet && far < 48 ? (1 - far / 48) ** 1.5 : 0;
+    if (!this.out) { if (!loud) return 0; this.out = c.createGain(); this.out.gain.value = 0; this.side = c.createStereoPanner?.(); if (this.side) this.out.connect(this.side).connect(s.out); else this.out.connect(s.out); }
+    this.out.gain.setTargetAtTime(loud, t, 0.3); if (this.side) this.side.pan.setTargetAtTime(pan * 0.6, t, 0.15);
+    const off = t - time; if (this.off === undefined || Math.abs(off - this.off) > 0.12) { this.off = off; this.last = Math.floor(time / BEAT); } else this.off += (off - this.off) * 0.05; if (loud < 0.01) { this.last = Math.floor((time + 0.2) / BEAT); return 0; }
+    const ting = (f, at, v, len) => { s.tone(f, at, len, v, 'sine', this.out); s.tone(f * 2.76, at, len * 0.35, v * 0.28, 'sine', this.out); s.tone(f * 5.4, at, len * 0.12, v * 0.12, 'sine', this.out); };
+    while ((this.last + 1) * BEAT < time + 0.2) { const n = ++this.last, when = n * BEAT + this.off; if (when < t) continue; const k = n % 48, chord = BARS[(k / 3) | 0], turn = ((n / 48) | 0) % 2, hit = NOTES[k];
+      if (hit) { ting(pitch(hit[0]), when, 0.085, 0.9 + hit[1] * 0.3); if (turn && hit[1] === 1) ting(pitch(hit[0] + 12), when + BEAT / 2, 0.03, 0.6); if (hit[1] > 2) [0, 1, 2].forEach((q) => ting(pitch(chord[q] + 12), when + BEAT * (1 + q * 0.5), 0.028, 0.7)); }
+      if (k % 3 === 0) ting(pitch(chord[0] - 24), when, 0.085, 1.1); else for (const q of [1, 2]) ting(pitch(chord[q] - 12), when + q * 0.008, 0.026, 0.5); }
+    return loud;
+  }
+}

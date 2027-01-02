@@ -33,6 +33,7 @@ export class Sound {
   horn() { if (!this.c) return; const t = this.c.currentTime; for (const [a, w] of [[0, 0.13], [0.19, 0.3]]) for (const f of [392, 494]) this.tone(f, t + a, w, 0.13, 'square', this.hornF || (this.hornF = this.lp(1500))); }
   lp(f) { const n = this.c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.connect(this.out); return n; }
   wrench(up) { if (!this.c) return; const t = this.c.currentTime; for (let i = 0; i < 4; i++) { const a = t + i * 0.13; this.tone(up ? 150 + i * 40 : 270 - i * 40, a, 0.11, 0.07, 'sawtooth', this.hornF || (this.hornF = this.lp(1500)), up ? 420 + i * 60 : 120); this.tone(1900 + i * 120, a + 0.08, 0.06, 0.03, 'triangle', this.out); } }
+  ship() { if (!this.c) return; const t = this.c.currentTime + 0.5, end = (this.shipF ||= this.lp(520)); for (const [f, v] of [[98, 0.20], [98.7, 0.16], [146.8, 0.14], [196, 0.07]]) { this.tone(f, t, 2.6, v, 'sawtooth', end); this.tone(f, t + 0.35, 2.2, v, 'sawtooth', end); } }
   chime() { if (!this.c) return; const t = this.c.currentTime; [0, 4, 7, 12, 16].forEach((n, i) => this.pluck(349.23 * Math.pow(2, n / 12), t + i * 0.11, 0.16)); }
   brush(k) { this.hiss(k * 0.6, 2200, 5200, 0.55, 0.5); this.hiss(k * 0.3, 3000, 6400, 0.35, 0.9); }
   dive(k) { this.hiss(k, 900, 2600, 0.75, 0.42); this.hiss(k * 0.7, 300, 700, 0.35, 0.5); }
