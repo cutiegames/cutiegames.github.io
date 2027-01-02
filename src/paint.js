@@ -184,7 +184,7 @@ export function waterMaterial(lake) {
 
 export function skyMaterial() {
   return material(/* glsl */ `uniform mat4 uInv; out vec3 vD; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; vec4 w = uInv * vec4(p, 1., 1.); vD = w.xyz / w.w - uCam; gl_Position = vec4(p, 1., 1.); }`, SKYFN + /* glsl */ `
-  in vec3 vD; uniform vec4 uRain; /* a shower far out at sea: which way, how wide (degrees), how heavy, how bright its rainbow */
+  in vec3 vD; uniform vec4 uRain; uniform float uVolume; /* a shower far out at sea: which way, how wide (degrees), how heavy, how bright its rainbow */
   void main() {
     vec3 d = normalize(vD); float az = degrees(atan(d.x, -d.z)), el = degrees(asin(d.y)), h = max(d.y, 0.); vec2 q = vec2(az, el + az * 42. / 360.);
     float band = textureLod(uNoise, q / vec2(120., 42.), 0.).g - .5, streak = textureLod(uNoise, q / vec2(120., 14.) + .37, 0.).r - .5; vec3 c = skyWash(max(h + (band * .3 + streak * .07) * smoothstep(0., .2, h), 0.));
@@ -195,7 +195,7 @@ export function skyMaterial() {
     c += uSunCol * mix(vec3(1., .82, .5), vec3(.75, .85, 1.) * .8, uNight) * (.26 * pow(s, 9.) + .24 * pow(s, 60.)); c = mix(c, mix(uSunCol * vec3(1.04, 1.02, .93), vec3(1., .97, .86) * (1. - .10 * smoothstep(.0, .1, streak + band)), uNight), smoothstep(.9987, .9992, s + band * .0006));
     float cov = 0.; if (el > .5) { // brush marks belong to the clouds: they drift and turn with them
       vec3 P = uCam + d * min((510. - uCam.y) / max(d.y, .012), 9000.); vec2 g = panUv(panDir(P, uPanOB)) * vec2(1., .30); vec4 d1 = textureLod(uDab, g * 26., 1.), d2 = textureLod(uDab, g * 70., 1.), n1 = textureLod(uNoise, g * 13., 0.);
-      vec2 jog = (d1.rg - .5) * vec2(.0012, .0045) + (d2.rg - .5) * vec2(.0004, .0016); vec4 k = cloudsAt(d, jog); k.a = mix(k.a, smoothstep(.25, .60, k.a + (d1.g - .5) * .22 + (d2.r - .5) * .1), .85) * smoothstep(.5, 4., el); cov = k.a;
+      vec2 jog = (d1.rg - .5) * vec2(.0012, .0045) + (d2.rg - .5) * vec2(.0004, .0016); vec4 k = cloudsAt(d, jog); k.a = mix(k.a, smoothstep(.25, .60, k.a + (d1.g - .5) * .22 + (d2.r - .5) * .1), .85) * smoothstep(.5, 4., el) * (1. - uVolume); cov = k.a;
       c = mix(c, cloudPaint(k, s, (d1.r - .5) * .11 + (d2.g - .5) * .05, n1.r), k.a); }
     // other islands, far away
     float r1 = 1.6 * smoothstep(.5, .75, textureLod(uNoise, vec2(az / 180., .31), 1.).g) * (1. + .5 * textureLod(uNoise, vec2(az / 24., .7), 0.).r) , r2 = 2.6 * smoothstep(.55, .78, textureLod(uNoise, vec2(az / 360. + .4, .62), 1.).r) * (.7 + .7 * textureLod(uNoise, vec2(az / 36., .2), 0.).g);
@@ -207,7 +207,7 @@ export function skyMaterial() {
       float th = degrees(acos(clamp(dot(d, -uSun), -1., 1.))) + (v1.b - .5) * .2, near = smoothstep(75., 18., off) * uRain.w * smoothstep(-.5, 1.5, el) * (1. - .55 * cov); if (near > .01) { float t = (th - 39.9) / 2.9; vec3 bow = sat(vec3(1.5 - abs(t - .92) * 3.4, 1.35 - abs(t - .55) * 3.2, 1.45 - abs(t - .20) * 3.2)); float on = smoothstep(-.12, .16, t) * smoothstep(1.16, .90, t); c = 1. - (1. - min(c, 1.)) * (1. - bow * uSunCol * on * near * .40); c = mix(c, bow * uSunCol, on * near * .22); c += uSunCol * smoothstep(40.5, 24., th) * step(th, 40.5) * smoothstep(18., 38., th) * near * .045;
         float t2 = (54. - th) / 4.; vec3 b2 = sat(vec3(1.5 - abs(t2 - .92) * 3.4, 1.35 - abs(t2 - .55) * 3.2, 1.45 - abs(t2 - .20) * 3.2)); c = 1. - (1. - min(c, 1.)) * (1. - b2 * uSunCol * smoothstep(-.12, .2, t2) * smoothstep(1.16, .85, t2) * near * .13); } }
     /* past the last of the water */ put(mix(c, seaAir(d.xz), smoothstep(.12, -.05, el)), vec3(0., 1., 0.), cov, 0., 0.);
-  }`, { uniforms: { uInv: { value: new THREE.Matrix4() } }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  }`, { uniforms: { uInv: { value: new THREE.Matrix4() }, uVolume: U.uVolume }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 }
 
 // ---- things ----

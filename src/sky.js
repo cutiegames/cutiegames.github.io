@@ -37,13 +37,14 @@ function heaps() {
   const out = new Uint16Array(HN * HN * 4), h = THREE.DataUtils.toHalfFloat; for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const o = at(i, j), sx = (H[at(i + 1, j)] - H[at(i - 1, j)]) / (2 * C), sz = (H[at(i, j + 1)] - H[at(i, j - 1)]) / (2 * C); out[o * 4] = h(H[o]); out[o * 4 + 1] = h(Math.min(Math.hypot(sx, sz), 6)); out[o * 4 + 2] = h(Math.min(D[o], 3000)); out[o * 4 + 3] = h(G[o]); }
   const t = new THREE.DataTexture(out, HN, HN, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
-const FIELD = /* glsl */ `
+export const CLOUDBOX = { BASE, TOP, WRAP, WIND };
+export const FIELD = /* glsl */ `
 precision highp sampler3D; uniform sampler3D uVol; uniform sampler2D uHeap; uniform float uT;
 // metres inside a cloud (negative: metres of clear air to go)
 float skin; float heap(vec3 p, bool fine) {
-  float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec2 w = vec2(sin(y * .034 + p.z * .011 + sin(p.x * .007) * 2.), cos(y * .029 - p.x * .012 + sin(p.z * .006) * 2.)) * 34. * smoothstep(20., 150., y); /* the sides swell and draw in on the way up, never a straight wall */ vec4 m = textureLod(uHeap, (p.xz + w) / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b - 40., 12.);
+  float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec2 w = vec2(sin(y * .034 + p.z * .0111265 + sin(p.x * .0071995) * 2.), cos(y * .029 - p.x * .0117810 + sin(p.z * .0058905) * 2.)) * 34. * smoothstep(20., 150., y); /* the sides swell and draw in on the way up, never a straight wall */ vec4 m = textureLod(uHeap, (p.xz + w) / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b - 40., 12.);
   float s = (m.r - y) / sqrt(1. + m.g * m.g); if (s < -75.) return s + 70.;
-  float n = texture(uVol, p / 460.).r; skin = n; s += ((n - .62) * 135. + 8. * (1. - m.a)) * m.a - 48. * m.a * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 215.).g; skin = n * .55 + g * .6; s += (g - .55) * 48. * mix(.55, 1., m.a); }
+  float n = texture(uVol, p / 457.1428571).r; skin = n; s += ((n - .62) * 135. + 8. * (1. - m.a)) * m.a - 48. * m.a * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 213.3333333).g; skin = n * .55 + g * .6; s += (g - .55) * 48. * mix(.55, 1., m.a); }
   return s; }
 float vapour(vec3 p, bool fine) { return p.y < ${BASE}. || p.y > ${TOP}. ? 0. : sat(heap(p, fine) / 26.); }`;
 const PAN = FIELD + /* glsl */ `
@@ -75,8 +76,8 @@ export class Clouds {
   /** A smaller picture of the sky for slower cards. */
   size(w) { this.w = w; }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
-  update(time, cam, all, skip, hurry) {
-    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush && !this.full) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
+  update(time, cam, all, skip, hurry, high) {
+    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && !high && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush && !this.full) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
     for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? (hurry ? 8 : 3) : this.sun.value.distanceToSquared(U.uSun.value) > 1e-6 ? 2 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.sun.value.copy(U.uSun.value); if (c.width !== this.w) c.setSize(this.w, this.w / 4); this.o[2].set(cam.x, cam.y, cam.z, time); }
       const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = c.width / this.nx, h = c.height / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); if (++this.k >= N) break; }
       if (this.k >= N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }

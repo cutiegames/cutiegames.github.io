@@ -34,7 +34,7 @@ vec4 fieldAt(vec2 p) { return textureLod(uField, p / SPAN + .5, 0.); } // height
 vec3 treadAt(vec2 p) { vec2 q = abs(p - uVan.xy); vec4 t = textureLod(uTread, p / 64. + .5 / 256., 0.); return vec3(t.r, (t.gb - .502) * 2.) * smoothstep(31., 26., max(q.x, q.y)); }
 float laneAt(vec2 p) { return textureLod(uLane, p / SPAN + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
 vec4 maskAt(vec2 p) { return textureLod(uMask, p / SPAN + .5, 0.); }   // shade, paving, lushness, crop
-${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
+${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; vec2 e = abs(q - .5); return mix(textureLod(uCloudMap, q, 0.).r, .8, smoothstep(.42, .5, max(e.x, e.y))); } // sunlight that gets past the clouds
 /* shade of the land itself: how high the shadow of the hills reaches at this spot, and how far away the hill is that throws it */
 float hillShade(vec3 p) { vec2 k = textureLod(uHill, p.xz / SPAN + .5, 0.).rg; float w = .5 + k.g * 14., d = textureLod(uDab, (p.xz + p.y * .6) / 23., 0.).r - .5; return smoothstep(-w, w, p.y + .4 - k.r + d * (1. + k.g * 22.)); }
 /* the air over far water, along a level direction: gold under a low sun, blue everywhere else */

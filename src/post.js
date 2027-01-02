@@ -17,7 +17,7 @@ void main() {
   // air
   if (info.a > .2) { vec3 W = world(vUv, d0); float dist = distance(W, uCam), air = 1. - exp(-max(dist - 40., 0.) / 1500.), low = exp(-max(W.y, 0.) / 60.); air = sat(air * (.75 + .5 * low)) * (info.a < .8 ? .4 : 1.); vec3 dir = (W - uCam) / dist; vec3 tone = mix(info.a < .8 ? seaAir(dir.xz) : uAir, uSunCol * vec3(1., .93, .78), .45 * pow(sat(dot(dir, uSun)), 5.)); float g = dot(c, L); c = mix(c, g * vec3(.86, 1.02, 1.08), air * .55); c = mix(c, tone, air * .72);
     // low mist: banks that lie on the sea and in the valleys, thick far away, clear at the top, drifting slowly; they belong to the land, not to the view
-    float far = smoothstep(90., 620., dist) * (1. - .45 * smoothstep(1500., 3500., dist)), roll = textureLod(uNoise, W.xz / 760. + vec2(uTime * .0011, 0.), 0.).r * .65 + textureLod(uNoise, W.xz / 210. - vec2(uTime * .0019, uTime * .0007) + W.y * .004, 0.).r * .35, deep = exp(-max(W.y - 2. - 46. * smoothstep(.42, .72, roll), 0.) / 11.) * smoothstep(.30, .62, roll); c = mix(c, mix(uAir, uSkyLow, .45) * 1.04 + uSunCol * .10 * pow(sat(dot(dir, uSun)), 5.), far * deep * uMist * (info.a < .8 ? .16 : .78)); }
+    float far = smoothstep(90., 620., dist) * (1. - .45 * smoothstep(1500., 3500., dist)), roll = textureLod(uNoise, W.xz / 760. + vec2(uTime * .0011, 0.), 0.).r * .65 + textureLod(uNoise, W.xz / 210. - vec2(uTime * .0019, uTime * .0007) + W.y * .004, 0.).r * .35, deep = exp(-max(W.y - 2. - 46. * smoothstep(.42, .72, roll), 0.) / 11.) * smoothstep(.30, .62, roll); c = mix(c, mix(uAir, uSkyLow, .45) * 1.04 + uSunCol * .10 * pow(sat(dot(dir, uSun)), 5.), far * deep * uMist * mix(1., .18, smoothstep(70., 260., uCam.y)) * (info.a < .8 ? .16 : .78)); }
   o = vec4(c, 1.); }`;
 const RAYS = DEPTH + /* glsl */ `
 uniform sampler2D tInfo; uniform vec3 uSunUv; uniform vec4 uLamp; in vec2 vUv; out vec4 o; float open_(vec4 i) { return i.a < .2 ? 1. - i.b * .92 : 0.; }
@@ -25,7 +25,7 @@ void main() {
   float d = texture(tDepth, vUv).r; vec3 W = world(vUv, d), dir = W - uCam; float dist = length(dir); dir /= dist; dist = min(dist, 2600.); ivec2 g = ivec2(gl_FragCoord.xy) & 3; float j = (float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.)[g.x + g.y * 4] + .5) / 16., lit = 0., sky = 0., mu = sat(dot(dir, uSun));
   float near = min(dist, 75.); for (int i = 0; i < 10; i++) { vec3 p = uCam + dir * near * (float(i) + j) / 10.; vec4 c = uShadowMat * vec4(p, 1.); lit += c.x > .01 && c.x < .99 && c.y > .01 && c.y < .99 ? texture(uShadowTex, vec3(c.xy, min(c.z, 1.))) : 1.; }
   // shafts between the clouds: how much sunlit haze lies along the view
-  float len = min(dist, dir.y > .02 ? 420. / dir.y : 2600.), w = 0.; for (int i = 0; i < 12; i++) { float t = (float(i) + j) / 12.; t *= t; vec3 p = uCam + dir * len * t; float k = exp(-max(p.y, 0.) / 190.) * (.25 + t); sky += smoothstep(.15, .9, cloudT(p)) * k; w += k; } sky /= w; float haze = 1. - exp(-len / 1500.);
+  float len = min(dist, dir.y > .02 ? 420. / dir.y : 2600.), w = 0.; for (int i = 0; i < 12; i++) { float t = (float(i) + j) / 12.; t *= t; vec3 p = uCam + dir * len * t; float k = exp(-max(p.y, 0.) / 190.) * (.25 + t); sky += smoothstep(.15, .9, cloudT(p)) * k; w += k; } sky /= w; float haze = (1. - exp(-len / 1500.)) * exp(-max(uCam.y - 60., 0.) / 240.); /* high up the air is clear */
   // light that streams past leaves and cloud rims toward the eye
   float rad = 0., wsum = 0.; if (uSunUv.z > 0.) { vec2 st = (uSunUv.xy - vUv) * .62 / 18., q = vUv + st * j; float k = 1.; for (int i = 0; i < 18; i++) { q += st; float open = q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? .35 : open_(texture(tInfo, q)); rad += open * k; wsum += k; k *= .95; } rad /= wsum; }
   // the lighthouse sweeps its beam over sea and land: where the view passes close to that line of light
@@ -61,6 +61,6 @@ export class Painter {
   render(scene, shadowScene, cam, redraw = true) {
     const r = this.r; if (redraw) { U.uShadowTex.value = null; r.setRenderTarget(this.sh); r.clear(); r.render(shadowScene, this.sunCam); U.uShadowTex.value = this.sh.depthTexture; }
     this.inv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); const s = U.uSun.value.clone().multiplyScalar(1000).add(cam.position).project(cam), f = new THREE.Vector3(); cam.getWorldDirection(f); this.sunUv.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, Math.max(0, Math.min(1, f.dot(U.uSun.value) * 2.2 - 0.2)));
-    r.setRenderTarget(this.g); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); draw(r, this.rays, this.ray); draw(r, this.paint, this.p); draw(r, this.final, null);
+    r.setRenderTarget(this.g); r.setClearColor(0, 0); r.clear(); r.render(scene, cam); draw(r, this.rays, this.ray); draw(r, this.paint, this.p); this.mist?.draw(); draw(r, this.final, null);
   }
 }
