@@ -136,7 +136,7 @@ export function buildWorld(raw = rawRows(0, NZ)) {
     const u = clamp((x + HX) / CELL - 0.5, 0, NX - 1.001), v = clamp((z + HZ) / CELL - 0.5, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * NX + i;
     return (a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + NX] * (1 - f) + a[o + NX + 1] * f) * g;
   };
-  const heightAt = (x, z) => sample(heights, x, z);
+  const isle = { on: false, here: false, x: 0, z: 0, y: 0, r: 0, r2: 0, solids: [] }, heightAt = (x, z) => (isle.on && (x - isle.x) * (x - isle.x) + (z - isle.z) * (z - isle.z) < isle.r2 ? isle.y : sample(heights, x, z)); /* whoever is up in the floating garden has its meadow under the feet, not the sea */
 
   // the sea bed comes up around rocks that stand in the water
   const islets = planIslets(); for (const [x, z, rad] of islets.feet) { const c = Math.ceil((rad + 26) / CELL), i0 = Math.round((x + HX) / CELL - 0.5), j0 = Math.round((z + HZ) / CELL - 0.5); for (let j = j0 - c; j <= j0 + c; j++) for (let i = i0 - c; i <= i0 + c; i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; const d = Math.hypot(X(i) - x, Z(j) - z) - rad, o = j * NX + i; heights[o] = Math.max(heights[o], d < 0 ? 0.3 : Math.max(-14, 0.3 - d * 0.36 - Math.max(0, d - 7) * 0.4)); } }
@@ -283,7 +283,7 @@ export function buildWorld(raw = rawRows(0, NZ)) {
   // ---- collision grid ----
   const grid = new Map(), GC = 16, key = (i, j) => i * 4096 + j;
   const addSolid = (s) => { const e = s.r ?? Math.hypot(s.hw, s.hd); for (let i = Math.floor((s.x - e) / GC); i <= Math.floor((s.x + e) / GC); i++) for (let j = Math.floor((s.z - e) / GC); j <= Math.floor((s.z + e) / GC); j++) { const k = key(i + 500, j + 500); (grid.get(k) || grid.set(k, []).get(k)).push(s); } };
-  const solidsNear = (x, z) => grid.get(key(Math.floor(x / GC) + 500, Math.floor(z / GC) + 500)) || [];
+  const solidsNear = (x, z) => isle.on && (x - isle.x) * (x - isle.x) + (z - isle.z) * (z - isle.z) < 1600 ? isle.solids : grid.get(key(Math.floor(x / GC) + 500, Math.floor(z / GC) + 500)) || [];
 
   // ---- houses ----
   const houses = [];
@@ -395,5 +395,5 @@ export function buildWorld(raw = rawRows(0, NZ)) {
   // pools of evening light: everything that burns in the villages, on the same plan as the lanes
   const lights = lamps.map((l) => [l[0] + Math.sin(l[3]) * 0.6, l[2] + Math.cos(l[3]) * 0.6, 0.85, 7]);
   const kindle = () => { const g = new Float32Array(ALL); for (const [x, z, a, r] of lights) { const ci = (x + HX) / CELL - 0.5, cj = (z + HZ) / CELL - 0.5, w = (r * 1.7) / CELL; for (let j = Math.max(0, Math.ceil(cj - w)); j <= Math.min(NZ - 1, cj + w); j++) for (let i = Math.max(0, Math.ceil(ci - w)); i <= Math.min(NX - 1, ci + w); i++) { const d = Math.hypot(i - ci, j - cj) * CELL / r; g[j * NX + i] += a * Math.exp(-d * d * 1.6); } } for (let o = 0; o < g.length; o++) if (g[o]) lane[o * 2 + 1] = 255 * (1 - Math.exp(-g[o])); };
-  return { lights, kindle, heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, rings, peak: PEAK, lake: LAKE, plants, crops, fields: FIELDS, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, squareDist, vil };
+  return { isle, lights, kindle, heights, heightAt, roadDistAt: (x, z) => sample(roadDist, x, z), roadDist, laneDistAt: (x, z) => sample(laneDist, x, z), lane, junctions, mouth, segY, mask, fieldT, roads, houses, villages: VILLAGES, plazas, lookout, mid, rings, peak: PEAK, lake: LAKE, plants, crops, fields: FIELDS, rocks, walls, lamps, benches, beach, solidsNear, addSolid, crossings, islets, nearestRoad, slopeAt, coast, beachiness, villageAt, squareDist, vil };
 }

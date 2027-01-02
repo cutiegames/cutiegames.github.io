@@ -2,6 +2,7 @@
 import { THREE, Mesher } from './engine.js';
 import { KIND, stand } from './animals.js';
 import { shapes } from './treasure.js';
+import { isleShapes } from './skyisle.js';
 import { bird } from './birds.js';
 import { quad } from './beasts.js';
 import { clamp, lerp, damp, smooth, wrapPi, rng, TAU } from './util.js';
@@ -100,7 +101,7 @@ const SHAPE = {
   buoy() { const m = new Mesher(); m.ball(0, 0.15, 0, 0.62, 0.55, 0.62, T, 11, 1, undefined, 20); m.cyl(0, 0.95, 0, 0.42, 0.16, 1.1, T, 11, 1, undefined, 18); m.cyl(0, 1.0, 0, 0.345, 0.30, 0.26, W, 11, 0.5, undefined, 18); m.ball(0, 1.62, 0, 0.16, 0.16, 0.16, [1, 0.86, 0.55], 8, 0.6, undefined, 12); m.cyl(0, 2.3, 0, 0.025, 0.03, 1.4, W, 9, 0.5, undefined, 7); m.begin(7); m.extrude(0.02, 2.74, 0, [[0, 0.24], [0.62, 0.0], [0, -0.24]], 0.02, T, 6, 0.6); m.end(); return m.build(); },
   ring() { const m = new Mesher(), R = 8.5; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, P = []; for (let k = 0; k <= 6; k++) { const b = a + k / 6 * TAU / 16; P.push([cos(b) * R, sin(b) * R, 0]); } m.tube(P, i & 1 ? 0.42 : 0.52, i & 1 ? W : GOLD, i & 1 ? 11 : 8, 1, 10); } return m.build(); },
   eye() { const m = new Mesher(); for (const [r, c, e] of [[0.34, [0.10, 0.24, 0.62], 0], [0.235, W, 0.035], [0.155, [0.40, 0.72, 0.94], 0.065], [0.075, [0.08, 0.08, 0.14], 0.09]]) m.ball(0, 0, 0, r, r, 0.07 + e, c, 10, 0.6, undefined, 20); m.torus(0, 0.38, 0, 0.055, 0.016, GOLD, 7, 0.4, undefined, 12); return m.build(); },
-  ...shapes,
+  ...shapes, ...isleShapes,
   f0() { return stand(KIND.bunny, { basket: 1 }); }, f1() { return stand(KIND.koala, { hat: [0.96, 0.93, 0.86] }); }, f2() { return stand(KIND.whitecat, { sailor: 1 }); },
 };
 class Prop {
