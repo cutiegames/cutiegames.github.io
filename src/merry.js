@@ -56,7 +56,7 @@ export class MusicBox {
 export function runWheel(world, fly) {
   if (!world.wheel) return; const [x, y, z, ry, r] = world.wheel, N = 14;
   const W = world.wheel; W.angle = (t, k) => k * TAU / N - t * 0.09; W.seat = (t, k) => { const a = W.angle(t, k); return [x + sin(a) * r * cos(ry), y + 3 + r + cos(a) * r, z - sin(a) * r * sin(ry)]; };
-  /* the cabin that has just risen over the ticket office */ W.next = (t) => { let best = 0, bd = 9; for (let k = 0; k < N; k++) { const a = (((PI - 0.8 - W.angle(t, k)) % TAU) + TAU) % TAU, d = Math.min(a, TAU - a); if (d < bd) { bd = d; best = k; } } return best; };
+  /* the cabin that has just risen over the ticket office, one with friends in it */ W.next = (t) => { let best = 0, bd = 9; for (const k of [0, 2, 4, 6, 7, 9, 11, 12]) { const a = (((PI - 0.8 - W.angle(t, k)) % TAU) + TAU) % TAU, d = Math.min(a, TAU - a); if (d < bd) { bd = d; best = k; } } return best; };
   [[['bunny', 'bear'], [0, 7]], [['fox', 'cat'], [2, 9]], [['duck', 'koala'], [4, 11]], [['pig', 'panda'], [6, 12]]].forEach(([who, cabins], q) => { const fn = (t, i, s, d, o) => { const p = W.seat(t, cabins[i]); d[o] = p[0]; d[o + 1] = p[1] - 1.72; d[o + 2] = p[2]; d[o + 3] = 1; d[o + 4] = ry + PI; };
     fn.geo = () => { const m = new Mesher(); who.forEach((k, i) => { m.push((i - 0.5) * 0.68, 0, 0, (i - 0.5) * 0.5, 0, 0, 0.60); sit(m, KIND[k] || KIND.cat, i ? {} : { hat: [0.97, 0.88, 0.66] }); m.pop(); }); return m.build(); }; fn.radius = 2; fly('cabinfolk' + q, 2, fn, 200, 'flock'); });
 }
