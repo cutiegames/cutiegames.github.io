@@ -1,6 +1,7 @@
 // Islanders with a favour to ask: the milk round, hens that ran off, letters in bottles, a regatta, warm pizza, and rings of gold in the clouds. And sixty blue eyes to find.
 import { THREE, Mesher } from './engine.js';
 import { KIND, stand } from './animals.js';
+import { shapes } from './treasure.js';
 import { bird } from './birds.js';
 import { clamp, lerp, damp, smooth, wrapPi, rng, TAU } from './util.js';
 const { sin, cos, hypot, abs, min, max, atan2, round, random: RN, PI, floor } = Math;
@@ -83,6 +84,7 @@ const SHAPE = {
   buoy() { const m = new Mesher(); m.ball(0, 0.15, 0, 0.62, 0.55, 0.62, T, 11, 1, undefined, 20); m.cyl(0, 0.95, 0, 0.42, 0.16, 1.1, T, 11, 1, undefined, 18); m.cyl(0, 1.0, 0, 0.345, 0.30, 0.26, W, 11, 0.5, undefined, 18); m.ball(0, 1.62, 0, 0.16, 0.16, 0.16, [1, 0.86, 0.55], 8, 0.6, undefined, 12); m.cyl(0, 2.3, 0, 0.025, 0.03, 1.4, W, 9, 0.5, undefined, 7); m.begin(7); m.extrude(0.02, 2.74, 0, [[0, 0.24], [0.62, 0.0], [0, -0.24]], 0.02, T, 6, 0.6); m.end(); return m.build(); },
   ring() { const m = new Mesher(), R = 8.5; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, P = []; for (let k = 0; k <= 6; k++) { const b = a + k / 6 * TAU / 16; P.push([cos(b) * R, sin(b) * R, 0]); } m.tube(P, i & 1 ? 0.42 : 0.52, i & 1 ? W : GOLD, i & 1 ? 11 : 8, 1, 10); } return m.build(); },
   eye() { const m = new Mesher(); for (const [r, c, e] of [[0.34, [0.10, 0.24, 0.62], 0], [0.235, W, 0.035], [0.155, [0.40, 0.72, 0.94], 0.065], [0.075, [0.08, 0.08, 0.14], 0.09]]) m.ball(0, 0, 0, r, r, 0.07 + e, c, 10, 0.6, undefined, 20); m.torus(0, 0.38, 0, 0.055, 0.016, GOLD, 7, 0.4, undefined, 12); return m.build(); },
+  ...shapes,
   f0() { return stand(KIND.bunny, { basket: 1 }); }, f1() { return stand(KIND.koala, { hat: [0.96, 0.93, 0.86] }); }, f2() { return stand(KIND.whitecat, { sailor: 1 }); },
 };
 class Prop {
@@ -130,7 +132,7 @@ export class Quests {
   next() { const o = this.on, S = o.steps; if (o.back) return o.q; if (o.order) return S[o.got]; const b = this.team.me0; let best = null, bd = 1e9; for (const s of S) if (!s.ok) { const d = hypot(s.x - b.x, s.z - b.z); if (d < bd) { bd = d; best = s; } } return best; }
   win() {
     const o = this.on, q = o.q; let m = 1; if (o.par) m = o.t < o.par[2] ? 3 : o.t < o.par[1] ? 2 : 1; else m = 3; const first = !this.done[q.id]; this.done[q.id] = max(this.done[q.id] || 0, m); this.store.set('quests', this.done); if (q.type === 'sky' && this.skyN === o.course && this.skyN < 3) { this.skyN++; this.store.set('rings', this.skyN); } const t = this.team, pts = round(XP[q.type] * (first || q.type === 'sky' && this.skyN === o.course + 1 && o.course > 0 ? 1 : 0.4) * (o.par ? [0, 1, 1.2, 1.5][m] : 1)); this.stop(true); this.hero.gain(pts, q.title); t.cheer = t.time(); for (const f of t.m) if (f.i && t.mode === 'foot' && f.b.ground) f.leap = 4.4;
-    const thanks = { milk: 'Every door has its bottle. Breakfast is saved.', hens: 'All five are home, and only a little offended.', sea: 'Six letters, dry as bread.', sail: '', pizza: '', sky: '' }[q.type]; this.ui.toast(q.title, o.par ? `${MEDAL[m]} in ${clock(o.t)}` : thanks, o.par ? (m < 3 ? `Gold is under ${clock(o.par[2])}` : 'Nobody was ever faster') : `${pts} points`, 6); this.ding([523, 659, 784, 1047, 1319]); this.chat?.say('win'); if (this.list.every((e) => this.done[e.id]) && !this.store.get('festival', false)) { this.store.set('festival', true); this.feast = 7; }
+    const thanks = { milk: 'Every door has its bottle. Breakfast is saved.', hens: 'All five are home, and only a little offended.', sea: 'Six letters, dry as bread.', sail: '', pizza: '', sky: '' }[q.type]; this.ui.toast(q.title, o.par ? `${MEDAL[m]} in ${clock(o.t)}` : thanks, o.par ? (m < 3 ? `Gold is under ${clock(o.par[2])}` : 'Nobody was ever faster') : `${pts} points`, 6); this.ding([523, 659, 784, 1047, 1319]); this.chat?.say('win'); const tr = this.treasure; if (tr?.spot && !tr.pin && !this.store.get('mapgift', false)) { this.store.set('mapgift', true); setTimeout(() => { this.ui.hint(`${q.who} gives you an old treasure map.`, 5); tr.start(false); }, 7500); } if (this.list.every((e) => this.done[e.id]) && !this.store.get('festival', false)) { this.store.set('festival', true); this.feast = 7; }
   }
   hit(s) { const o = this.on; s.ok = true; s.t0 = this.t; o.got++; this.hero.gain(s.xp, o.say === '' ? 'A letter' : o.say || 'Got one'); this.sound.coin?.(); if (o.lines && o.q.type === 'sea') this.ui.toast(o.lines[o.got - 1], `${o.got} of ${o.steps.length}`, '', 4.2); }
   // ---- every picture
@@ -170,5 +172,5 @@ export class Quests {
   }
   tell(me) { const o = this.on, q = o.q, g = this.next(), n = o.steps.length, d = g ? hypot(g.x - me.x, g.z - me.z) : 0, far = d > 950 ? `${(d / 1000).toFixed(1)} km` : `${round(d / 5) * 5} m`, what = o.end ? 'Done!' : o.back ? `Lead them back to ${q.who}` : { milk: 'Doors with milk', hens: 'Hens found', sea: 'Letters', sail: 'Gates', pizza: g?.v ? `To ${g.v.name}` : '', sky: 'Rings' }[q.type], s = `${what}|${o.back || o.end ? '' : `${o.got} of ${n}`}|${o.end ? '' : far}|${o.par ? (o.run || o.t ? clock(o.t) : '') : ''}|${q.title}`; if (s === this.shown) return; this.shown = s; const [a, b, c, e] = s.split('|'), el = this.el; el.hidden = false; el.querySelector('b').textContent = q.title; el.querySelector('span').textContent = [a, b].filter(Boolean).join(', '); el.querySelector('em').textContent = [e, c].filter(Boolean).join('   '); }
   /** For the maps: [x, z, colour, size, only when near, letter]. */
-  pins() { const P = []; for (const q of this.list) if (this.on?.q !== q) P.push([q.x, q.z, this.best(q) ? '#e9d9b0' : '#ffc53d', 9, true, '!']); const o = this.on; if (o) { const g = this.next(); for (const s of o.steps) if (!s.ok && s !== g && !o.order) P.push([s.x, s.z, '#ffe08a', 6, true]); if (g) P.push([g.x, g.z, '#ffb31a', 11]); } return P; }
+  pins() { const P = []; /* treasure stays off the maps: that is the point of it */ for (const q of this.list) if (this.on?.q !== q) P.push([q.x, q.z, this.best(q) ? '#e9d9b0' : '#ffc53d', 9, true, '!']); const o = this.on; if (o) { const g = this.next(); for (const s of o.steps) if (!s.ok && s !== g && !o.order) P.push([s.x, s.z, '#ffe08a', 6, true]); if (g) P.push([g.x, g.z, '#ffb31a', 11]); } return P; }
 }
