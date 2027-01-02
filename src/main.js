@@ -16,7 +16,7 @@ import { buildFlora } from './flora.js';
 import { buildTown } from './town.js';
 import { buildLife } from './life.js';
 import { Van, PAINTS } from './van.js';
-import { Team, NAMES } from './team.js';
+import { Team, NAMES, GIFT } from './team.js';
 import { Hero } from './hero.js';
 import { Quests } from './quests.js';
 import { Chat } from './chat.js';
@@ -88,7 +88,7 @@ async function boot() {
     if (k === 'race') { drive.race = !drive.race; store.set('race', drive.race); ui.label('race', drive.race ? 'Easy mode' : 'Race mode'); if (S.playing) { sound.wrench(drive.race); input.rumble(0.35, 220); for (const f of van.friends) f.v += drive.race ? 1.6 : 0.6; S.cheer = S.t; for (let q = 0; q < 12; q++) { const a = (q % 4) * 1.571 + 0.6, r = 1.6; fx.puff(drive.x + Math.sin(drive.yaw + a) * r, drive.y + 0.35, drive.z + Math.cos(drive.yaw + a) * r, Math.sin(drive.yaw + a) * (1 + Math.random() * 2), 0.8, Math.cos(drive.yaw + a) * (1 + Math.random() * 2), 0.30, 0.7, [0.97, 0.93, 0.84]); } if (!S.paused) ui.hint(drive.race ? (input.mode === 'pad' ? 'Race wheels on. <kbd>RT</kbd> a little is brisk, all the way is flat out. Tap <kbd>RB</kbd> in a bend to drift' : input.mode === 'touch' ? 'Race wheels on. Tap Drift in a bend to slide' : 'Race wheels on. Tap <kbd>Space</kbd> in a bend to drift, <kbd>X</kbd> goes back') : 'Back on the everyday wheels.', drive.race ? 6 : 2.5); } }
     if (k === 'camera') { S.view = (S.view + dir + VIEWS.length) % VIEWS.length; store.set('view', S.view); yawOff = pitOff = 0; if (!S.paused) ui.hint(`Camera: ${VIEWS[S.view].toLowerCase()}`, 1.6); }
     if (k === 'auto') { drive.auto = !drive.auto; drive.rail = null; if (drive.way && !drive.way.goal) drive.way = null; ui.label('auto', drive.auto ? 'Take the wheel' : 'Sit back'); if (!S.paused) ui.hint(drive.auto ? 'The raccoon drives. Steer or press the pedal to take over.' : 'You have the wheel.', 3); }
-    if (k === 'who' || k === 'paint' && team.out && !S.paused) { const c = team.change(dir); if (c) { store.set('lead', c.who); ui.hint(`You are the ${NAMES[c.who]} now.`, 2.2); } else ui.hint(team.mode === 'foot' ? 'Hands free first, and everybody close by.' : 'Everybody on their own feet first.', 2.6); return; }
+    if (k === 'who' || k === 'paint' && team.out && !S.paused) { const c = team.change(dir); if (c) { store.set('lead', c.who); ui.hint(`You are the ${NAMES[c.who]} now. The ${NAMES[c.who]} ${GIFT[c.who]}.`, 4); } else ui.hint(team.mode === 'foot' ? 'Hands free first, and everybody close by.' : 'Everybody on their own feet first.', 2.6); return; }
     if (k === 'paint') { do S.paint = (S.paint + dir + PAINTS.length) % PAINTS.length; while (PAINTS[S.paint].lv > hero.level); store.set('paint', S.paint); van.tint.set(...PAINTS[S.paint].c); if (!S.paused) ui.hint(`${PAINTS[S.paint].name} van`, 1.6); }
     if (k === 'music') { sound.setMusic(!sound.musicOn); if (!S.paused) ui.hint(sound.musicOn ? 'Music on' : 'Music off', 1.6); }
     if (k === 'reset' && team.out) { team.home(); walk(false); }
