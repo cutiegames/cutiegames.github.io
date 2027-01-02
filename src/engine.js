@@ -28,7 +28,7 @@ export function spent(g) { const drop = function () { this.array = new this.arra
 /** Corners in 32 bytes in place of 60: place, direction (bytes), colour and kind (short numbers in the -1 to 1 form every card reads by itself: any other form makes Windows translate each paint a second time at its first use; see MOVE in paint.js), and a pivot only for what moves. */
 export function pack(g, p, n, c, a, v, order, count = p.length / 3) {
   const N = order ? order.length : count, P = new Float32Array(N * 3), D = new Int8Array(N * 4), C = new Int16Array(N * 4), M = new Int16Array(N * 4), V = v ? new Float32Array(N * 3) : null;
-  for (let i = 0; i < N; i++) { const q = (order ? order[i] : i) * 3, o = i * 3, k = i * 4; P[o] = p[q]; P[o + 1] = p[q + 1]; P[o + 2] = p[q + 2]; for (let e = 0; e < 3; e++) { D[k + e] = Math.round(n[q + e] * 127); C[k + e] = Math.round(c[q + e] * 4096); M[k + e] = Math.round(a[q + e] * 256); } if (V) { V[o] = v[q]; V[o + 1] = v[q + 1]; V[o + 2] = v[q + 2]; } }
+  for (let i = 0; i < N; i++) { const q = (order ? order[i] : i) * 3, o = i * 3, k = i * 4; P[o] = p[q]; P[o + 1] = p[q + 1]; P[o + 2] = p[q + 2]; for (let e = 0; e < 3; e++) { const x = n[q + e] * 127; D[k + e] = x < 0 ? x - 0.5 : x + 0.5; C[k + e] = c[q + e] * 4096 + 0.5; M[k + e] = a[q + e] * 256 + 0.5; } if (V) { V[o] = v[q]; V[o + 1] = v[q + 1]; V[o + 2] = v[q + 2]; } }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4, true)); if (V) g.setAttribute('aPivot', new THREE.BufferAttribute(V, 3)); return g;
 }
 

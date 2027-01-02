@@ -3,7 +3,7 @@ const { hypot } = Math;
 export class Rides {
   constructor(world, ui) {
     this.world = world; this.ui = ui; this.on = null; this.offer = null; this.list = []; const C = world.cable, B = world.meadow;
-    if (C) for (const [q, side] of [[C.f, 0], [C.t, 1]]) this.list.push({ name: 'the cable car', x: q[0], z: q[1], r: side ? 60 : 34, side, tell: 'Hop on the cable car?', eye: (t) => C.seat(t, this.seat), start: (t) => { this.seat = C.next(t, side); }, yaw: side ? C.rot + Math.PI : C.rot, far: 6.2, up: 1.5 });
+    if (C) for (const [q, side] of [[C.f, 0], [C.t, 1]]) this.list.push({ name: 'the cable car', x: q[0], z: q[1], r: side ? 60 : 34, side, tell: 'Hop on the cable car?', eye: (t) => C.seat(t, this.seat), start: (t) => { this.seat = C.next(t, side); }, yaw: (side ? C.rot + Math.PI : C.rot) + 0.34, far: 6.6, up: 1.5 });
     if (B && world.balloonAt) this.list.push({ name: 'a balloon', x: B.x, z: B.z, r: 62, tell: 'Fly along in a balloon?', eye: (t) => { const [x, y, z] = world.balloonAt(0, t); return [x, y + 1.9, z]; }, start() {}, yaw: 1.2, far: 8.5, up: 2.5 });
   }
   /** A van that stands still beside a station gets the offer. */
