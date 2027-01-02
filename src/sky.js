@@ -41,7 +41,7 @@ const FIELD = /* glsl */ `
 precision highp sampler3D; uniform sampler3D uVol; uniform sampler2D uHeap; uniform float uT;
 // metres inside a cloud (negative: metres of clear air to go)
 float skin; float heap(vec3 p, bool fine) {
-  float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec4 m = textureLod(uHeap, p.xz / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b, 12.);
+  float y = p.y - ${BASE}.; p.xz -= vec2(${WIND[0]}, ${WIND[1]}) * uT; vec2 w = vec2(sin(y * .034 + p.z * .011 + sin(p.x * .007) * 2.), cos(y * .029 - p.x * .012 + sin(p.z * .006) * 2.)) * 34. * smoothstep(20., 150., y); /* the sides swell and draw in on the way up, never a straight wall */ vec4 m = textureLod(uHeap, (p.xz + w) / ${WRAP}. + .5 / ${HN}., 0.); if (m.r < 1.) return -max(m.b - 40., 12.);
   float s = (m.r - y) / sqrt(1. + m.g * m.g); if (s < -75.) return s + 70.;
   float n = texture(uVol, p / 460.).r; skin = n; s += ((n - .62) * 135. + 8. * (1. - m.a)) * m.a - 48. * m.a * (1. - smoothstep(0., 110., y)); s = min(s, y * .8 + (n - .5) * 26.); if (fine && s > -30. && s < 60.) { float g = texture(uVol, p.zyx / 215.).g; skin = n * .55 + g * .6; s += (g - .55) * 48. * mix(.55, 1., m.a); }
   return s; }
