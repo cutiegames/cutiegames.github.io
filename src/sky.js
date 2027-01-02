@@ -75,9 +75,9 @@ export class Clouds {
   /** A smaller picture of the sky for slower cards. */
   size(w) { this.w = w; }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
-  update(time, cam, all, skip) {
+  update(time, cam, all, skip, hurry) {
     const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush && !this.full) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
-    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? 3 : this.sun.value.distanceToSquared(U.uSun.value) > 1e-6 ? 2 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.sun.value.copy(U.uSun.value); if (c.width !== this.w) c.setSize(this.w, this.w / 4); this.o[2].set(cam.x, cam.y, cam.z, time); }
+    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? (hurry ? 8 : 3) : this.sun.value.distanceToSquared(U.uSun.value) > 1e-6 ? 2 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.sun.value.copy(U.uSun.value); if (c.width !== this.w) c.setSize(this.w, this.w / 4); this.o[2].set(cam.x, cam.y, cam.z, time); }
       const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = c.width / this.nx, h = c.height / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); if (++this.k >= N) break; }
       if (this.k >= N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }
     if (all) this.rush = 0; this.full = false; U.uPanMix.value = all ? 1 : this.k / N;
