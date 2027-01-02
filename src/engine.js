@@ -1,4 +1,4 @@
-import { Triples } from './quick.js';
+import { Triples, forget } from './quick.js';
 import * as THREE from 'three';
 import { COMMON, FRAG, FULL_VS } from './glsl.js';
 THREE.ColorManagement.enabled = false;
@@ -21,14 +21,16 @@ export function draw(renderer, mat, target, layer = 0) { passMesh.material = mat
 
 // basic shapes are made once and stretched to size: thousands of them make up the villages
 const shelf = new Map(), stock = (key, make) => { let g = shelf.get(key); if (!g) shelf.set(key, (g = make())); return g; }, nm = new THREE.Matrix3(), qv = new THREE.Vector3(), wv = new THREE.Vector3(), NONE = [0, 0, 0];
-export const clearShelf = () => shelf.clear();
+export const clearShelf = () => { shelf.clear(); forget(); };
 /** Once the graphics card has a shape, our own copy of it is only weight: let it go. For shapes that never change and are never thrown away. */
 export function spent(g) { const drop = function () { this.array = new this.array.constructor(0); }; for (const k in g.attributes) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); return g; }
 
 /** Corners in 32 bytes in place of 60: place, direction (bytes), colour and kind (short numbers in the -1 to 1 form every card reads by itself: any other form makes Windows translate each paint a second time at its first use; see MOVE in paint.js), and a pivot only for what moves. */
 export function pack(g, p, n, c, a, v, order, count = p.length / 3) {
   const N = order ? order.length : count, P = new Float32Array(N * 3), D = new Int8Array(N * 4), C = new Int16Array(N * 4), M = new Int16Array(N * 4), V = v ? new Float32Array(N * 3) : null;
-  for (let i = 0; i < N; i++) { const q = (order ? order[i] : i) * 3, o = i * 3, k = i * 4; P[o] = p[q]; P[o + 1] = p[q + 1]; P[o + 2] = p[q + 2]; for (let e = 0; e < 3; e++) { const x = n[q + e] * 127; D[k + e] = x < 0 ? x - 0.5 : x + 0.5; C[k + e] = c[q + e] * 4096 + 0.5; M[k + e] = a[q + e] * 256 + 0.5; } if (V) { V[o] = v[q]; V[o + 1] = v[q + 1]; V[o + 2] = v[q + 2]; } }
+  for (let i = 0, o = 0, k = 0; i < N; i++, o += 3, k += 4) { const q = (order ? order[i] : i) * 3, q1 = q + 1, q2 = q + 2; P[o] = p[q]; P[o + 1] = p[q1]; P[o + 2] = p[q2];
+    let x = n[q] * 127; D[k] = x < 0 ? x - 0.5 : x + 0.5; x = n[q1] * 127; D[k + 1] = x < 0 ? x - 0.5 : x + 0.5; x = n[q2] * 127; D[k + 2] = x < 0 ? x - 0.5 : x + 0.5;
+    C[k] = c[q] * 4096 + 0.5; C[k + 1] = c[q1] * 4096 + 0.5; C[k + 2] = c[q2] * 4096 + 0.5; M[k] = a[q] * 256 + 0.5; M[k + 1] = a[q1] * 256 + 0.5; M[k + 2] = a[q2] * 256 + 0.5; if (V) { V[o] = v[q]; V[o + 1] = v[q1]; V[o + 2] = v[q2]; } }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4, true)); if (V) g.setAttribute('aPivot', new THREE.BufferAttribute(V, 3)); return g;
 }
 
@@ -70,7 +72,7 @@ export class Mesher {
     const g = new THREE.BufferGeometry(); let order = null;
     if (this.split) { const all = []; const mark = (a) => { for (const k of a) all.push(k); return all.length; }; g.userData.big = mark(this.big); g.userData.core = mark(this.i); g.userData.mid = mark(this.j); mark(this.h); this.i = all; /* corners in the same order, so that a shader can tell small pieces by their number */ const N = this.p.length / 3, to = new Uint32Array(N).fill(4294967295), from = new Uint32Array(N); let m = 0; for (let k = 0; k < all.length; k++) { if (k === g.userData.big) g.userData.v1 = m; if (k === g.userData.core) g.userData.v2 = m; if (k === g.userData.mid) g.userData.v3 = m; const v = all[k]; if (to[v] === 4294967295) { from[m] = v; to[v] = m++; } all[k] = to[v]; } for (const k of ['v1', 'v2', 'v3']) g.userData[k] ??= m; order = from.subarray(0, m); } else g.userData.core = this.i.length;
     pack(g, this.p.a, this.n.a, this.c.a, this.a.a, this.parts ? this.v.a : null, order, this.p.length / 3); const count = g.attributes.position.count;
-    g.setIndex(count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); ball(g); return spent(g);
+    g.setIndex(count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); ball(g); for (const k of ['p', 'n', 'c', 'a', 'v']) this[k].done(); return spent(g);
   }
 }
 
