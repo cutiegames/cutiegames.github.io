@@ -6,6 +6,7 @@ import { beachBall } from './skin.js';
 import { crab, butterfly } from './night-shapes.js';
 import { traffic } from './traffic.js';
 import { roadster, farmTruck, islandBus, moped } from './cars.js';
+import { runCable } from './cable.js';
 import { surfers } from './surfers.js';
 import { shoals } from './shoal.js';
 import { pods } from './pod.js';
@@ -100,7 +101,7 @@ export function buildLife(world, scene, shadowScene) {
     const T = 44, wrap = (v, c) => v + Math.floor((c - v) / T + 0.5) * T, q = t / (7 + s[2] * 5) + s[0] * 9, n = Math.floor(q), sit = smooth(0.68, 0.76, q - n) * smooth(1, 0.95, q - n), at = (w) => { const k = Math.floor(w), a = (k + Math.min((w - k) / 0.72, 1)) * 5.5; return [s[0] * T + Math.sin(a * 0.4 + i) * 4 + Math.sin(a * 1.7 + i * 3) * 0.9 + Math.sin(a * 4.3 + i) * 0.22, s[1] * T + Math.cos(a * 0.33 + i * 2) * 4 + Math.cos(a * 1.9 + i) * 0.8 + Math.sin(a * 3.7 + i * 2) * 0.22, a]; }, [ax, az, a] = at(q), [bx, bz] = at(q + 0.012), x = wrap(ax, cam.x), z = wrap(az, cam.z), h = world.heightAt(x, z), k = i * 3;
     d[o] = x; d[o + 2] = z; d[o + 1] = h < 2.8 || U.uNight.value > 0.5 ? -50 : h + (0.75 + 0.42 * Math.sin(a * 2.3 + i) + 0.16 * Math.abs(Math.sin(t * 6.5 + i)) + s[2] * 0.6) * (1 - sit) + 0.34 * sit; d[o + 3] = 0.46 * edge(x, z, cam, 22) * clamp(h - 2.8, 0, 1) * clamp((world.roadDistAt(x, z) - 5) / 3, 0, 1); if (Math.abs(bx - ax) + Math.abs(bz - az) > 1e-4) { const w = wrapPi(Math.atan2(bx - ax, bz - az) - d[o + 4]); d[o + 4] += w * Math.min(1, dt * 7); } e[k] = 1; e[k + 1] = sit > 0.5 ? 2.1 : 19; e[k + 2] = 0; }, 60);
   const outward = homes.map(([x, z]) => { const gx = coast(x + 12, z) - coast(x - 12, z), gz = coast(x, z + 12) - coast(x, z - 12), l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l]; });
-  pods({ world, fly, homes, outward }); shoals({ world, fly, homes }); surfers({ world, fly });
+  pods({ world, fly, homes, outward }); shoals({ world, fly, homes }); surfers({ world, fly }); runCable(world, fly);
   // other holidaymakers on the coast road
   let lastT = 0; traffic({ world, fly, kinds: ['cat', 'pig', 'bunny', 'bear', 'frog', 'fox', 'koala'].map((k, q) => [() => (q === 1 || q === 4 ? farmTruck(KIND[k], q) : q === 3 ? islandBus(KIND[k]) : q === 6 ? moped(KIND[k]) : roadster(KIND[k], q))]) });
   // boats: moored in the harbour, and sails out at sea
