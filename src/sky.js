@@ -70,16 +70,16 @@ export class Clouds {
     for (let z = 0; z < n; z++) { mk.uniforms.uZ.value = (z + 0.5) / n; draw(r, mk, vol, z); }
     [this.w, this.h] = still ? [2304, 576] : [3072, 768]; this.nx = 8; this.ny = 6; const o = { depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: L, magFilter: L };
     this.p = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(this.w, this.h, o)); this.o = [0, 1, 2].map(() => new THREE.Vector4()); this.t = { value: 0 }; this.from = { value: new THREE.Vector3() }; const v = { value: vol.texture }, hp = { value: heaps() };
-    this.pan = pass(PAN, { uVol: v, uHeap: hp, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uHeap: hp, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true;
+    this.pan = pass(PAN, { uVol: v, uHeap: hp, uT: this.t, uFrom: this.from }); this.shade = pass(SHADE, { uVol: v, uHeap: hp, uT: { value: 0 } }); this.map = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, minFilter: L, magFilter: L }); U.uCloudMap.value = this.map.texture; this.k = 0; this.f = 0; this.full = true; this.sun = this.pan.uniforms.uSun = { value: new THREE.Vector3(0, 9, 0) }; /* every round of tiles keeps the sun it began with */
   }
   /** A smaller picture of the sky for slower cards. */
-  size(w) { if (this.w === w) return; this.w = w; this.h = w / 4; for (const p of this.p) p.setSize(w, w / 4); this.full = true; }
+  size(w) { this.w = w; }
   /** One tile of sky per frame; all of it at once the first time or when asked. */
   update(time, cam, all, skip) {
-    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
-    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? 6 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.o[2].set(cam.x, cam.y, cam.z, time); }
-      const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = this.w / this.nx, h = this.h / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); this.k++; }
-      if (this.k === N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }
+    const r = this.r, N = this.nx * this.ny, far = this.o[1]; if (!this.rush && (Math.hypot(cam.x - far.x, cam.y - far.y, cam.z - far.z) > 110 || Math.abs(time - far.w) > 14)) { this.rush = N * 2; this.k = 0; } /* carried somewhere else: paint it anew, some tiles a frame so that nothing hitches */ if (skip && !all && !this.rush && !this.full) return; if (this.f++ % 3 === 0 || all) { this.shade.uniforms.uT.value = time; draw(r, this.shade, this.map); } if (all) this.k = 0;
+    for (let turn = all || this.full ? 2 : 1; turn--;) { const c = this.p[2]; for (let q = all || this.full ? N : this.rush ? 3 : this.sun.value.distanceToSquared(U.uSun.value) > 1e-6 ? 2 : 1; q--;) { if (this.rush) this.rush--; if (this.k === 0) { this.t.value = time; this.from.value.copy(cam); this.sun.value.copy(U.uSun.value); if (c.width !== this.w) c.setSize(this.w, this.w / 4); this.o[2].set(cam.x, cam.y, cam.z, time); }
+      const i = this.k % this.nx, j = (this.k / this.nx) | 0, w = c.width / this.nx, h = c.height / this.ny; c.scissorTest = true; c.scissor.set(i * w, j * h, w, h); draw(r, this.pan, c); if (++this.k >= N) break; }
+      if (this.k >= N) { this.k = 0; this.p.push(this.p.shift()); this.o.push(this.o.shift()); const [b, a] = [1, 0]; U.uPanA.value = this.p[a].texture; U.uPanB.value = this.p[b].texture; U.uPanOA.value = this.o[a]; U.uPanOB.value = this.o[b]; } }
     if (all) this.rush = 0; this.full = false; U.uPanMix.value = all ? 1 : this.k / N;
   }
 }
