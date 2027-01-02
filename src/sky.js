@@ -21,7 +21,7 @@ void main() { vec3 p = vec3(vUv, uZ), w = p + .02 * vec3(sin(TAU * (p.y * 2. + p
 /** Where the heaps stand: every cloud is a crowd of domes on one flat base. Red: height, green: steepness, blue: metres to the nearest cloud. */
 function heaps() {
   const R = rng(41), H = new Float32Array(HN * HN), G = new Float32Array(HN * HN).fill(1), C = WRAP / HN, clouds = [];
-  const kinds = [[13, 470, 520], [28, 300, 270], [40, 185, 140]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 900; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
+  const kinds = [[13, 470, 520], [46, 300, 270], [84, 185, 140]]; for (const [n, size, tall] of kinds) for (let k = 0, t = 0; k < n && t < 2400; t++) { const x = R() * WRAP, z = R() * WRAP, r = size * (0.75 + R() * 0.5), wrap = (v) => v - Math.round(v / WRAP) * WRAP; if (clouds.some((c) => Math.hypot(wrap(c.x - x), wrap(c.z - z)) < (c.r + r) * 0.88 + 60)) continue; clouds.push({ x, z, r }); k++;
     const turn = 0.45 + (R() - 0.5) * 1.2, ca = Math.cos(turn), sa = Math.sin(turn), m = size > 500 ? 26 : size > 200 ? 16 : 9, soft = size > 500 ? 3.4 : size > 200 ? 2.2 : 1.5, /* the smaller the cloud, the rounder its shoulders */ th = tall * (size > 200 ? 0.75 + R() * 0.5 : 0.7 + R() * 0.3), px = (R() - 0.5) * 0.5, lean = 0.55 + R() * 0.25;
     const grain = size > 500 ? 1 : size > 200 ? 0.8 : 0.42; /* how deep the folds cut: small clouds stay whole and round */
     // one head on the heap: a dome of radius rr whose crown stands top metres above the base
