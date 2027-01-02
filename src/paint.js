@@ -210,6 +210,7 @@ export function skyMaterial() {
 }
 
 // ---- things ----
+const WAYS = 'uniform vec4 uWay, uHow;\n'; // critter, steps aside, boat, grazes | stride, walks by its own clock, sways, one of the friends
 const MOVE = /* glsl */ `
 in vec3 aCol, aMat, aPivot; /* short whole numbers, see pack() in engine.js */
 #define aCol (floor(aCol * 32767. + .5) / 4096.)
@@ -225,7 +226,7 @@ uniform vec4 uPose; uniform vec3 uTint; uniform vec2 uMelt; // x seed, y walk ph
 const vec3 iE = vec3(0.);
 #endif
 vec3 spinX(vec3 p, float a) { return vec3(p.x, rot(p.yz, -a)); } vec3 spinY(vec3 p, float a) { vec2 q = rot(p.xz, a); return vec3(q.x, p.y, q.y); } vec3 spinZ(vec3 p, float a) { return vec3(rot(p.xy, -a), p.z); }
-#if HERO // the five friends up close: src/friends.js gives the numbers. x of a part's pivot tells left from right
+#ifndef INST // the five friends up close: src/friends.js gives the numbers. x of a part's pivot tells left from right
 uniform vec4 uFace[4]; // blink, gaze x, gaze y, jaw | head turn, nod, tilt, brow | arm left, arm right, ears, glasses | neck, squint
 void hero(inout vec3 p, inout vec3 n, float seed, float wind) {
   float k = floor(aMat.z + .5), sd = aPivot.x < 0. ? -1. : 1., t = uTime + seed * 40.; vec3 q = p - aPivot; if (k < 20.5) { float b = sin(t * 2.1) * .012; p.xz *= 1. + b * smoothstep(.1, .5, p.y); return; }
@@ -241,8 +242,8 @@ void hero(inout vec3 p, inout vec3 n, float seed, float wind) {
 #endif
 void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, float wind) {
   
-#if HERO
-  hero(p, n, seed, wind); return;
+#ifndef INST
+  if (HERO == 1) { hero(p, n, seed, wind); return; }
 #endif
   float part = aMat.z, t = uTime + seed * 40.; vec3 q = p - aPivot; float chat = CRITTER * (amount > 0. ? 0. : 1.) * step(p.y, 1.8); if (part < .5) { p.y *= 1. + .012 * sin(t * 2.1) * CRITTER; }
   else {
@@ -251,8 +252,10 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   else if (part < 2.5) q = spinY(q, .55 * sin(t * 6.5) * smoothstep(-.3, .6, sin(t * .7)));
   else if (part < 3.5) q = spinZ(q, .10 * sin(t * 3.1 + p.x * 3.) + wind * .16 * sin(uTime * 14. + p.x * 5.));
   else if (part < 5.5) { float ph = walk + (part < 4.5 ? 0. : 3.1416);
-#if GRAZE && STRIDE_ON
+#ifdef INST
+    if (GRAZE == 1 && STRIDE_ON == 1) {
     float dz = floor(iB.y / 10.), fore = step(0., aPivot.z); if (dz == 3.) ph = walk + (fore > .5 ? 0. : 2.5) + (aPivot.x > 0. ? .5 : 0.); /* a gallop */ if (dz == 4.) { if (fore > .5) { q.y *= 1.22; q = spinX(q, .56); } else q.y *= .30; } if (dz == 5.) { /* lying down: the legs fold and the feet stay where they are */ float a = acos(1. - .71 * mod(floor(iB.y), 10.) / 9.), kn = -.5 * aPivot.y; if (fore > .5 && q.y < kn) { q.y -= kn; q = spinX(q, a) + spinX(vec3(0., kn, 0.), -a); } else q = spinX(q, -a); }
+    }
 #endif
     float knee = max(0., sin(ph + 1.25)) * amount * 1.3 * smoothstep(-.35, -1., q.y / max(aPivot.y, .1)); q = spinX(q, sin(ph) * amount); q.z -= knee * aPivot.y * .30; q.y += knee * aPivot.y * .16; }
   else if (part < 6.5) { if (iE.y < -99.) { float k = -100. - iE.y, sd = sign(aPivot.x); if (k < 9.) q = spinZ(q, mix(.17 + .03 * sin(t * 1.7), .14 + .72 * sin(t * 8.5), min(k, 1.)) * sd); else q = spinY(spinZ(q, .17 * (11. - k) * sd), 1.25 * (k - 10.) * sd); } else { float beat_ = iE.y > 0. ? mix(.20 + .03 * sin(t * 1.7), .12 + .80 * sin(t * iE.y), iE.x) : .15 + .75 * sin(t * 7.); q = spinZ(q, beat_ * sign(q.x)); } }
@@ -261,8 +264,8 @@ void animate(inout vec3 p, inout vec3 n, float seed, float walk, float amount, f
   else if (part < 8.5) q = spinX(q, .22 * sin(t * 1.7)); else if (part < 9.5) q = spinZ(q, uTime * .7);
   else if (part > 13.5 && part < 14.5) q = spinX(q, iE.y < -50. ? -60. - iE.y : 0.);
   else if (part > 11.5 && part < 13.5) { float sd = part < 12.5 ? 1. : -1., up = floor(abs(iE.y)) / 20. * (sd > 0. && iE.y > 0. ? 1. : 0.); q = spinX(q, -sd * sin(walk) * amount * .75 * (1. - up) + .06 * sin(t * 1.1)); { /* talking with the hands, or a sip: up for a moment, each at its own time */ float w = t * .37 + (sd > 0. ? 0. : 2.4), g = smoothstep(.62, .92, sin(w + 1.7 * sin(t * .13))) * chat * (1. - up); q = spinX(q, -g * (.62 + .10 * sin(t * 6.3))); } float a = sd * up * (2.45 + .36 * sin(uTime * 9.5 + seed * 20.)); q = spinZ(q, a); n = spinZ(n, a); }
-#if BOAT
-  else if (part < 10.5) q = spinY(q, iC.x * (.95 + .04 * sin(uTime * 2.3 + seed * 30.))) * vec3(iC.x > 0. ? 1. : -1., 1., 1.);
+#ifdef INST
+  else if (BOAT == 1 && part < 10.5) q = spinY(q, iC.x * (.95 + .04 * sin(uTime * 2.3 + seed * 30.))) * vec3(iC.x > 0. ? 1. : -1., 1., 1.);
 #endif
 
   p = aPivot + q; }
@@ -274,58 +277,55 @@ const PLACE = /* glsl */ `
   fetch();
   #endif
   vec3 o = iA.xyz; float mk = floor(iA.w / 100.), s = iA.w - mk * 100., seed = iB.y, doing = floor(seed / 10.); seed -= doing * 10.; if (doing == 5.) seed = fract(seed); vec3 tint = iC; float gait = iE.z != 0. && STRIDE_ON == 1 ? iE.z : uTime * (doing == 3. ? 13. : 7.) + seed * 9.;
-  #if GRAZE
+  if (GRAZE == 1) {
     float down = STRIDE_ON == 1 ? (iE.y < -29.5 && iE.y > -50. ? 0. /* head thrown back */ : iE.z != 0. ? floor(abs(iE.y)) / 20. : step(1.5, doing) * step(doing, 2.5)) : smoothstep(-.1, .25, sin(uTime * .23 + seed * 40.)); if (aMat.z > .5 && aMat.z < 1.5) { vec3 g = p - aPivot; float a = down * (1.35 + .08 * sin(uTime * 3. + seed * 50.)); g = spinX(g, a); n = spinX(n, a); p = g + aPivot + vec3(0., -.12 * aPivot.y, 0.) * down; }
-  #endif
+  }
   animate(p, n, seed, gait, doing == 0. ? STRIDE : doing == 3. ? STRIDE * 1.45 : 0., 0.); vec3 loc = p;
-  #if GRAZE && STRIDE_ON
+  if (GRAZE == 1 && STRIDE_ON == 1) {
     if (doing == 4.) { float pv = -.16; p.z -= pv; p = spinX(p, -.56); n = spinX(n, -.56); p.z += pv; if (aMat.z == 1.) { vec3 g = p - vec3(0., aPivot.y + .1, aPivot.z * .85); g = spinX(g, .5); n = spinX(n, .5); p = g + vec3(0., aPivot.y + .1, aPivot.z * .85); } }
     if (doing == 3.) p = spinX(p, .09 * sin(gait + .8));
     { vec4 fs = fieldAt(o.xz); vec2 f = rot(vec2(0., 1.), iB.x), r = rot(vec2(1., 0.), iB.x); float pt = -atan(clamp(dot(fs.gb, f), -.7, .7)), rl = atan(clamp(dot(fs.gb, r), -.6, .6)) * .7; p = spinZ(spinX(p, pt), rl); n = spinZ(spinX(n, pt), rl); }
-  #elif !STRIDE_ON && !BOAT
+  } else if (STRIDE_ON == 0 && BOAT == 0) {
     if (iE.z != 0.) { p = spinZ(p, iE.z); n = spinZ(n, iE.z); } if (iE.y < -50.) { p = spinX(p, iE.x); n = spinX(n, iE.x); }
-  #endif
+  }
   float yaw = iB.x;
-  #if BOAT
-    vec3 sw = swell(o.xz, uTime).xyz * smoothstep(-1., -6., fieldAt(o.xz).r); vec2 fw = rot(vec2(0., 1.), yaw), rt = rot(vec2(1., 0.), yaw); float wake = step(10.5, aMat.z), lean = iC.y + dot(sw.yz, rt) * .8, trim = -dot(sw.yz, fw) * .9;
+  float wake = 0.; if (BOAT == 1) {
+    vec3 sw = swell(o.xz, uTime).xyz * smoothstep(-1., -6., fieldAt(o.xz).r); vec2 fw = rot(vec2(0., 1.), yaw), rt = rot(vec2(1., 0.), yaw); wake = step(10.5, aMat.z); float lean = iC.y + dot(sw.yz, rt) * .8, trim = -dot(sw.yz, fw) * .9;
     if (wake < .5) { p = spinX(p, trim); p = spinZ(p, lean); n = spinZ(spinX(n, trim), lean); o.y += sw.x * .85; } else if (iC.z < .5) p *= 0.;
-  #endif
+  }
   vec2 xz = rot(p.xz, yaw);
-  #if STRIDE_ON
+  if (STRIDE_ON == 1) {
     if (doing == 3.) o.y += abs(sin(gait)) * .13; else if (doing < .5) { float lg = sin(gait); o.y -= .055 * s * lg * lg; } /* walking, the body sinks as the legs open, so that a foot is always on the ground */
-  #endif
-  #if SOFT
+  }
+  if (SOFT == 1) {
     vec2 aw = o.xz - uVan.xy, across = vec2(uBeam.w, -uBeam.z); float s0 = dot(aw, across), push = max(1.75 - abs(s0), 0.) * smoothstep(5., 2.6, abs(dot(aw, uBeam.zw))); /* one step aside, never through a wall */ float g0 = STRIDE_ON == 1 ? groundAt(o.xz) : 0.; o.xz += across * (s0 < 0. ? -push : push); o.y = (STRIDE_ON == 1 ? o.y + groundAt(o.xz) - g0 /* may lie down or sit */ : max(o.y, groundAt(o.xz))) + min(push, 1.) * CRITTER * (.12 + .4 * abs(sin(uTime * 9.)));
     float hd = distance(iA.xz, uHonk.xz), ht = uHonk.w - hd / 60. - seed * .15; if (CRITTER > .5 && ht > 0. && ht < 1.1) o.y += abs(sin(ht * 5.7)) * (1.1 - ht) * .55 * smoothstep(60., 20., hd);
-  #endif
-  #if SWAY == 2
+  }
+  if (SWAY == 2)
     { float h = p.y * p.y * s; xz += ((windAt(o.xz) + vec2(sin(uTime * .9 + o.x), cos(uTime * .7 + o.z)) * .06) * .0050 + shiver(o.xz) * .006) * h; } /* a trunk moves with its crown */
-  #elif SWAY
+  else if (SWAY == 1) {
     xz += vec2(.8, .5) * sin(uTime * 1.3 + o.x * .2 + o.z * .13) * .02 * p.y * p.y * .25; xz += shiver(o.xz) * p.y * p.y * s * .006;
-  #endif
+  }
   vec3 w = o + vec3(xz.x, p.y, xz.y) * s;
-  #if BOAT
     if (wake > .5) w.y = swell(w.xz, uTime).x + .07;
-  #endif
   vec2 nx = rot(n.xz, yaw); n = vec3(nx.x, n.y, nx.y);
 #else
   float seed = uPose.x, mk = float(gl_VertexID) >= uMelt.x ? uMelt.y : 0.; vec3 tint = uTint; animate(p, n, seed, uPose.y, uPose.z, uPose.w); vec3 loc = p; vec3 w = (modelMatrix * vec4(p, 1.)).xyz; n = mat3(modelMatrix) * n;
 #endif
 `;
 export function solidMaterial({ inst = false, critter = 0, soft = 0, sway = 0, stride = 0, boat = 0, graze = 0, pool = 0, hero = 0, shadow = false, side } = {}) {
-  const defines = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, HERO: hero, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0, ...(inst ? { INST: 1 } : {}), ...(pool ? { POOL: 1 } : {}) };
-  const uniforms = inst ? (pool ? { uPool: U.uPool } : {}) : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uMelt: { value: new THREE.Vector2(1e9, 0) }, ...(hero ? { uFace: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } } : {}) };
+  /* what a shape can do is a switch and not a paint of its own: on Windows every paint costs most of a second at the first visit. Shadows are simple, theirs stay separate */
+  const ways = { CRITTER: critter.toFixed(1), SOFT: soft, SWAY: sway, BOAT: boat, HERO: hero, GRAZE: graze, STRIDE: stride.toFixed(2), STRIDE_ON: stride ? 1 : 0 }, defines = { ...(shadow ? ways : { CRITTER: 'uWay.x', SOFT: 'int(uWay.y)', BOAT: 'int(uWay.z)', GRAZE: 'int(uWay.w)', STRIDE: 'uHow.x', STRIDE_ON: 'int(uHow.y)', SWAY: 'int(uHow.z)', HERO: 'int(uHow.w)' }), ...(inst ? { INST: 1 } : {}), ...(pool ? { POOL: 1 } : {}) };
+  const uniforms = inst ? (pool ? { uPool: U.uPool } : {}) : { uPose: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uMelt: { value: new THREE.Vector2(1e9, 0) }, uFace: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } }; if (!shadow) { uniforms.uWay = { value: new THREE.Vector4(critter, soft, boat, graze) }; uniforms.uHow = { value: new THREE.Vector4(stride, stride ? 1 : 0, sway, hero) }; }
   if (shadow) return material(MOVE + /* glsl */ `void main() { vec3 p = position, n = normal; ${PLACE} gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `void main() {}`, { defines, uniforms, shadow: true, side: THREE.DoubleSide, colorWrite: false });
-  return material(MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed, vMelt;
-  void main() { vec3 p = position, n = normal; vLN = n; ${PLACE} vL = position; vW = w; vN = n; vM = aMat; vC = aCol.x < 0. ? tint * -aCol.x : aCol; vSeed = seed; vMelt = mk; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, SKYFN + ROCK + /* glsl */ `
+  return material(WAYS + MOVE + /* glsl */ `out vec3 vW, vN, vL, vLN; out vec3 vC; flat out vec3 vM; flat out float vSeed, vMelt;
+  void main() { vec3 p = position, n = normal; vLN = n; ${PLACE} vL = position; vW = w; vN = n; vM = aMat; vC = aCol.x < 0. ? tint * -aCol.x : aCol; vSeed = seed; vMelt = mk; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, WAYS + SKYFN + ROCK + /* glsl */ `
   in vec3 vW, vN, vL, vLN, vC; flat in vec3 vM; flat in float vSeed, vMelt;
   void main() { if (melts(vMelt)) discard;
     vec3 n = normalize(vN), ln = normalize(vLN), V = normalize(uCam - vW), c = vC; if (!gl_FrontFacing) n = -n; float mat = floor(vM.x + .5), dist = length(uCam - vW), id = fract(.13 + vSeed * .61 + mat * .117 + (HERO == 1 && (mat == 2. || mat == 6.) ? 0. : dot(vC, vec3(.31, .17, .23)))), ink = vM.y;
     vec3 L = vL + vSeed * 7.; float sh = dot(n, uSun) < -.15 ? 0. : sunShadow(vW, n) * cloudShade(vW), /* what looks away from the sun is in the shade already */ ndl = dot(n, uSun), wob = 0.; vec4 dab;
     if (mat == 13.) { float t = sat((1.9 - vL.z) / 11.), e = abs(vL.x) / (.75 + t * 2.2); float w1 = texture(uDab, vW.xz / 9.).g - .5, q = texture(uCell, vW.xz / 15. + w1 * .05).r + w1 * .22, arm = smoothstep(.30, .04, abs(e - .74 + w1 * .3)) * (1. - t), churn = smoothstep(.62, .1, e + w1 * .5) * smoothstep(.62, .0, t); if (q > .46 * max(arm, churn) - .015) discard; put(vec3(.98, .975, .95) * mix(uShade * 1.1, uSunCol, sh), vec3(0., 1., 0.), .5, 0., .5); return; }
-    #if SWAY == 2
-      if (distance(uCam, vW) < 2.6 || hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard; /* a branch or a lemon right before the lens makes way */
-    #endif
+    if (SWAY == 2 && (distance(uCam, vW) < 2.6 || hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5))) discard; /* a branch or a lemon right before the lens makes way */
     #ifndef INST
       if (mat == 6. && hides(vW, texture(uDab, (vW.xz + vW.y) / 4.).r - .5)) discard;
     #endif
