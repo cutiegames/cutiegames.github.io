@@ -1,7 +1,7 @@
 // The merry-go-round on the square of Karouza: its wooden horses, who rides on them, and where a rider is at any moment. The roundabout itself (carousel in src/ten.js) turns in the vertex shader, part 17.
 import { ConeGeometry } from 'three';
 import { Mesher } from './engine.js';
-import { KIND, sitting } from './animals.js';
+import { KIND, sit, sitting } from './animals.js';
 import { limb } from './skin.js';
 import { TAU } from './util.js';
 const { sin, cos, PI } = Math;
@@ -50,4 +50,13 @@ export class MusicBox {
       if (k % 3 === 0) ting(pitch(chord[0] - 24), when, 0.085, 1.1); else for (const q of [1, 2]) ting(pitch(chord[q] - 12), when + q * 0.008, 0.026, 0.5); }
     return loud;
   }
+}
+
+/** The big wheel on the beach (bigWheel in src/ten.js, parts 15 and 16): where its cabins hang, and who sits in them. */
+export function runWheel(world, fly) {
+  if (!world.wheel) return; const [x, y, z, ry, r] = world.wheel, N = 14;
+  const W = world.wheel; W.angle = (t, k) => k * TAU / N - t * 0.09; W.seat = (t, k) => { const a = W.angle(t, k); return [x + sin(a) * r * cos(ry), y + 3 + r + cos(a) * r, z - sin(a) * r * sin(ry)]; };
+  /* the cabin that has just risen over the ticket office */ W.next = (t) => { let best = 0, bd = 9; for (let k = 0; k < N; k++) { const a = (((PI - 0.8 - W.angle(t, k)) % TAU) + TAU) % TAU, d = Math.min(a, TAU - a); if (d < bd) { bd = d; best = k; } } return best; };
+  [[['bunny', 'bear'], [0, 7]], [['fox', 'cat'], [2, 9]], [['duck', 'koala'], [4, 11]], [['pig', 'panda'], [6, 12]]].forEach(([who, cabins], q) => { const fn = (t, i, s, d, o) => { const p = W.seat(t, cabins[i]); d[o] = p[0]; d[o + 1] = p[1] - 1.72; d[o + 2] = p[2]; d[o + 3] = 1; d[o + 4] = ry + PI; };
+    fn.geo = () => { const m = new Mesher(); who.forEach((k, i) => { m.push((i - 0.5) * 0.68, 0, 0, (i - 0.5) * 0.5, 0, 0, 0.60); sit(m, KIND[k] || KIND.cat, i ? {} : { hat: [0.97, 0.88, 0.66] }); m.pop(); }); return m.build(); }; fn.radius = 2; fly('cabinfolk' + q, 2, fn, 200, 'flock'); });
 }
