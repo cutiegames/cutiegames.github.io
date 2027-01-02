@@ -13,7 +13,7 @@ uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
 uniform vec4 uKnock;          // a tree the van ran into: xz where, z seconds since, w how hard
 vec2 shiver(vec2 root) { if (uKnock.w <= 0. || distance(root, uKnock.xy) > .6) return vec2(0.); float t = uKnock.z; return vec2(sin(t * 15.), sin(t * 12.3 + .6)) * exp(-t * 2.1) * uKnock.w; }
-uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill, uTread;
+uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHill, uTread, uFarShade;
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
 bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
@@ -79,6 +79,11 @@ float sunShadow(vec3 w, vec3 n) {
   s += texture(uShadowTex, vec3(c.xy + vec2(-T, -T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(T * .4, -T), c.z));
   s += texture(uShadowTex, vec3(c.xy + vec2(T, T * .4), c.z)); s += texture(uShadowTex, vec3(c.xy + vec2(-T * .4, T), c.z));
   return min(hill, mix(smoothstep(.1, .9, s * .25), 1., smoothstep(.85, .99, edge)));
+}
+// The same for the ground: beyond the rim of the shadow picture the plan of all far shadows takes over.
+float groundShadow(vec3 w, vec3 n) {
+  float s = sunShadow(w, n); vec2 e = abs((uShadowMat * vec4(w, 1.)).xy - .5) * 2.; float k = smoothstep(.74, .96, max(e.x, e.y)); if (k <= 0. || s < .01) return s;
+  float v = texture(uFarShade, w.xz / SPAN + .5).r + (texture(uDab, w.xz / 7.).r - .5) * .40 + (texture(uDab, w.zx / 2.3).g - .5) * .30; return min(s, 1. - k * smoothstep(.34, .58, v) * .94);
 }
 // Dabs on the plane that suits the face best. r,g: two tones, b: pigment rims, a: bristles
 vec4 dabsOn(vec3 p, vec3 n, float m) { vec3 a = abs(n); vec2 q = a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy; return texture(uDab, q / m); }

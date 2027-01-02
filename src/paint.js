@@ -49,7 +49,7 @@ export function terrainMaterial(cells) {
     vec2 p = vW.xz; vec4 f = fieldAt(p), m = maskAt(p); float h = f.r, dist = length(uCam - vW), sl = length(f.gb);
     vec3 n = normalize(vec3(-f.g, 1., -f.b)); vec4 dab = texture(uDab, p / 9.), fine = texture(uDab, p.yx / 2.6), nz = texture(uNoise, p / 23.), wide = texture(uDab, p / 41.);
     float rough = (dab.r - .5) * .16 + (fine.g - .5) * .10 * smoothstep(70., 10., dist) + (wide.r - .5) * .1;
-    float sh = sunShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun);
+    float sh = groundShadow(vW, n) * cloudShade(vW), ndl = dot(n, uSun);
     vec3 c = meadow(p, f.gb, m.b, rough), base = c;
     // forest litter, trodden earth
     c = mix(c, mix(vec3(.700, .560, .380), vec3(.80, .67, .46), step(.5, fine.r)), m.b * .5 * smoothstep(.52, .6, nz.r + rough));
@@ -105,7 +105,7 @@ export function roadMaterial() {
     float zb = smoothstep(1.55 + aa, 1.5, abs(vZ.x)) * smoothstep(.24, .30, abs(fract(vR.x / 1.1) - .5)) * step(d, H - .5);
     c = mix(c, vec3(.965, .945, .900), max(max(max(dash, edge), bar), zb) * worn * .9);
     c = mix(c, vec3(.865, .785, .625), smoothstep(H - .32, H + .05, d + (dab.r - .5) * .5 + (fine.g - .5) * .4)); if (d > H + .25 + (fine.g - .5) * .9) discard;
-    float sh = sunShadow(vW, vN) * cloudShade(vW); c *= mix(uShade, uSunCol, smoothstep(-.02, .14, dot(vN, uSun)) * sh); put(lamplit(c, vW, vN, dab.r - .5), vN, .02, 0., 1.);
+    float sh = groundShadow(vW, vN) * cloudShade(vW); c *= mix(uShade, uSunCol, smoothstep(-.02, .14, dot(vN, uSun)) * sh); put(lamplit(c, vW, vN, dab.r - .5), vN, .02, 0., 1.);
   }`, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 }
 
