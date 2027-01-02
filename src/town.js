@@ -80,7 +80,7 @@ export function boat(hull, sail, who) { const m = new Mesher(), P = [], idx = []
 
 export function buildTown(world, scene, shadowScene) { garden = world.plants;
   const plants = world.plants, mat = solidMaterial(), sm = solidMaterial({ shadow: true }), mats = [mat, sm], group = [], split = [];
-  const put = (geo, x = 0, y = 0, z = 0, ry = 0, s = 1) => { const sg = new THREE.BufferGeometry(); for (const k in geo.attributes) sg.setAttribute(k, geo.attributes[k]); sg.setIndex(geo.index); sg.boundingSphere = geo.boundingSphere; if (geo.userData.core < geo.index.count) sg.setDrawRange(0, geo.userData.core); const a = new THREE.Mesh(geo, mat), b = new THREE.Mesh(sg, sm); if (geo.userData.core < geo.index.count) split.push(a), (a.twin = sg); for (const o of [a, b]) { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); } scene.add(a); shadowScene.add(b); group.push([a, b]); return a; };
+  const put = (geo, x = 0, y = 0, z = 0, ry = 0, s = 1) => { const sg = new THREE.BufferGeometry(); for (const k in geo.attributes) sg.setAttribute(k, geo.attributes[k]); sg.setIndex(geo.index); sg.boundingSphere = geo.boundingSphere; if (geo.userData.core < geo.index.count) sg.setDrawRange(0, geo.userData.core); const a = new THREE.Mesh(geo, mat), b = new THREE.Mesh(sg, sm); if (geo.userData.core < geo.index.count) split.push(a), (a.twin = sg); for (const o of [a, b]) { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); o.updateMatrix(); o.matrixAutoUpdate = false; } scene.add(a); shadowScene.add(b); group.push([a, b]); return a; };
   const toWorld = (v, a, b) => [v.x + v.tx * a + v.nx * b, v.z + v.tz * a + v.nz * b];
   world.perches = []; // tops of posts and piers, where a gull likes to stand
   for (const v of world.villages) {

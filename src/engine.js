@@ -98,30 +98,30 @@ export class Scatter {
     const mk = (geo, m, where, count) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.boundingSphere = geo.boundingSphere; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); if (count) g.setDrawRange(0, count);
       let buf = null, base = 0; if (pool) { base = pool.take(this.n); g.setAttribute('iI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.n }, (_, i) => base + i), 1)); } else {
         buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6)); }
-      g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
+      g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
     /* the shapes from heavy to light, each with the distance up to which it is used */
     this.ways = steps ? steps.map((q) => ({ l: mk(q.geo, mat, scene, q.count), to: q.to })) : [{ l: mk(near, mat, scene), to: far ? range : 1e9 }, ...(mid ? [{ l: mk(mid, mat, scene), to: midRange }] : []), ...(far ? [{ l: mk(far, farMat || mat, scene), to: 1e9 }] : [])];
     this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
-  update(cam, planes, focus, sr, reach = 1, back = null) {
-    const d = this.d, E = this.e, n = this.n, cut = this.cut < 1e8 ? this.cut * reach : 1e9, C = cut * cut, IN = C * 0.72, W = this.ways, nw = W.length, { lv, pv, pr, seen, pool: pl, radius } = this, f = ++this.frame, now = U.uTime.value, step = Math.min(Math.max(now - this.last, 0), 0.1) / SOFT, snap = LOD.snap; this.last = now; let grow = 1; for (const l of this.lists) l.n = 0;
+  update(cam, planes, focus, sr, reach = 1, back = null, slack = 0) { /* slack: this picture may still be used for the next frame, so look a little over its edges */
+    sr += slack * 2; const d = this.d, E = this.e, n = this.n, cut = this.cut < 1e8 ? this.cut * reach : 1e9, C = cut * cut, IN = C * 0.72, W = this.ways, nw = W.length, { lv, pv, pr, seen, pool: pl, radius } = this, f = ++this.frame, now = U.uTime.value, step = Math.min(Math.max(now - this.last, 0), 0.1) / SOFT, snap = LOD.snap; this.last = now; let grow = 1; for (const l of this.lists) l.n = 0;
     /* k: how much of it is there, in the hundreds of the size. 1 to 15: this many sixteenths; 17 to 31: all but that many */
     const put = pl ? (l, o, k) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let j = 0; j < 9; j++) a[q + j] = d[o + j]; a[q + 3] = a[q + 3] * grow + k * 100; const j = o / 3; a[q + 9] = E[j]; a[q + 10] = E[j + 1]; a[q + 11] = E[j + 2]; } : (l, o, k) => { const a = l.buf.array, q = l.n++ * 9; for (let j = 0; j < 9; j++) a[q + j] = d[o + j]; a[q + 3] = a[q + 3] * grow + k * 100; };
     const one = (i, o) => {
       const x = d[o], y = d[o + 1], z = d[o + 2], r = radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) { lv[i] = NONE_; pr[i] = 1; return; } grow = 1;
       if (this.gone && this.gone[i]) { grow = HUSH[this.gone[i]]; if (grow < 0.02) return; }
       if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o, 0);
-      let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
+      const m = Math.sqrt(q), edge = -r - slack * (2 + m * 0.06); let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < edge) { on = false; break; } }
       if (!on && back && q < 90000) { on = true; for (let k = 0; k < 5; k++) { const p = back[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } } } /* what the rear-view mirror sees */
       if (!on) return;
-      const e = this.smooth ? 1 : 0.8 + 0.4 * (d[o + 5] % 1), m = Math.sqrt(q); let to = nw - 1; for (let k = 0; k < nw - 1; k++) if (m < W[k].to * e * reach) { to = k; break; }
+      const e = this.smooth ? 1 : 0.8 + 0.4 * (d[o + 5] % 1); let to = nw - 1; for (let k = 0; k < nw - 1; k++) if (m < W[k].to * e * reach) { to = k; break; }
       if (snap) { lv[i] = to; pr[i] = 1; } else if (seen[i] !== f - 1) { /* just came into the picture */ if (q > IN) { if (lv[i] === NONE_ || pr[i] < 1) { pv[i] = NONE_; lv[i] = to; pr[i] = Math.max(0, pr[i] < 1 ? pr[i] : 0); } else lv[i] = to; } else { lv[i] = to; pr[i] = 1; } }
       else if (this.smooth) { lv[i] = to; } else if (lv[i] !== to && pr[i] >= 1) { pv[i] = lv[i]; lv[i] = to; pr[i] = 0; }
       seen[i] = f;
       if (pr[i] < 1) { const t = (pr[i] = Math.min(1, pr[i] + step)), k = Math.min(15, Math.max(1, Math.round(t * 16))); if (t < 1) { put(W[lv[i]].l, o, k); if (pv[i] !== NONE_) put(W[pv[i]].l, o, 16 + k); return; } }
       put(W[lv[i]].l, o, 0); };
     if (this.cells) { for (const c of this.cells) { const ex = Math.max(c.x0 - cam.x, cam.x - c.x1, 0), ez = Math.max(c.z0 - cam.z, cam.z - c.z1, 0); if (ex * ex + ez * ez > C) { if (!c.out) { c.out = 1; for (let i = c.a; i < c.b; i++) { lv[i] = NONE_; pr[i] = 1; } } continue; } c.out = 0;
-      const sh = this.shadow && c.x0 - focus.x < sr && focus.x - c.x1 < sr && c.z0 - focus.z < sr && focus.z - c.z1 < sr; if (!sh && !(back && ex * ex + ez * ez < 90000)) { let on = true; for (let k = 0; k < 5; k++) { const p = planes[k].normal; if (p.x * (p.x > 0 ? c.x1 : c.x0) + p.y * (p.y > 0 ? c.y1 : c.y0) + p.z * (p.z > 0 ? c.z1 : c.z0) + planes[k].constant < 0) { on = false; break; } } if (!on) continue; }
+      const sh = this.shadow && c.x0 - focus.x < sr && focus.x - c.x1 < sr && c.z0 - focus.z < sr && focus.z - c.z1 < sr; if (!sh && !(back && ex * ex + ez * ez < 90000)) { const edge = slack ? -slack * (2 + (Math.sqrt(ex * ex + ez * ez) + 64) * 0.06) : 0; let on = true; for (let k = 0; k < 5; k++) { const p = planes[k].normal; if (p.x * (p.x > 0 ? c.x1 : c.x0) + p.y * (p.y > 0 ? c.y1 : c.y0) + p.z * (p.z > 0 ? c.z1 : c.z0) + planes[k].constant < edge) { on = false; break; } } if (!on) continue; }
       for (let i = c.a; i < c.b; i++) one(i, i * 9); } } else for (let i = 0; i < n; i++) one(i, i * 9);
     for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (pl) { if (l.n) pl.tex.needsUpdate = true; } else if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
   }
