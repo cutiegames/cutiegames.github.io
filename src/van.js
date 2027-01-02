@@ -4,7 +4,7 @@ import { solidMaterial } from './paint.js';
 import { WHITE, INK } from './animals.js';
 import { MAKE, Mood } from './friends.js';
 import { body, roadWheel, raceWheel, caliper, CREAM, CHROME } from './coach.js';
-export const PAINTS = [{ name: 'Apricot', c: [0.90, 0.47, 0.28] }, { name: 'Aegean', c: [0.30, 0.60, 0.80] }, { name: 'Mint', c: [0.50, 0.77, 0.62] }, { name: 'Lemon', c: [0.97, 0.77, 0.30] }, { name: 'Rose', c: [0.93, 0.56, 0.60] }, { name: 'Lavender', c: [0.66, 0.58, 0.85] }];
+export const PAINTS = [{ name: 'Apricot', c: [0.90, 0.47, 0.28] }, { name: 'Aegean', c: [0.30, 0.60, 0.80] }, { name: 'Mint', c: [0.50, 0.77, 0.62] }, { name: 'Lemon', c: [0.97, 0.77, 0.30] }, { name: 'Rose', c: [0.93, 0.56, 0.60] }, { name: 'Lavender', c: [0.66, 0.58, 0.85] }, { name: 'Olive grove', c: [0.56, 0.62, 0.34], lv: 3 }, { name: 'Cherry', c: [0.80, 0.16, 0.20], lv: 5 }, { name: 'Night swim', c: [0.16, 0.24, 0.48], lv: 8 }, { name: 'Dragon green', c: [0.16, 0.54, 0.42], lv: 11 }, { name: 'Festival gold', c: [0.96, 0.66, 0.14], lv: 15 }];
 
 export class Van {
   constructor(scene, shadowScene) {
