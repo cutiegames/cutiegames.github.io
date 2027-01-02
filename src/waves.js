@@ -1,6 +1,5 @@
 // The rules of the sea for the graphics card; src/sea.js tells the same story to everything that floats.
 import { TAU } from './util.js';
-import { SIZE } from './world.js';
 
 const G = 9.81 * 0.62; // a little slow motion: the sea reads as larger and calmer
 export const WAVES = [[0.88, 0.47, 34, 0.30], [0.72, 0.69, 23, 0.19], [0.98, -0.20, 17, 0.125], [0.55, 0.83, 12.5, 0.085], [0.93, 0.36, 9.2, 0.058], [0.30, 0.95, 6.9, 0.034]].map(([x, z, L, A]) => { const l = Math.hypot(x, z), k = TAU / L; return [x / l * k, z / l * k, A, Math.sqrt(G * k)]; });
@@ -10,7 +9,7 @@ const f = (v) => { const s = v.toFixed(5); return s; };
 export const SEA_GLSL = /* glsl */ `
 uniform sampler2D uWav, uShore, uRip; uniform vec4 uRipAt;
 vec4 wav(vec2 p) { return textureLod(uWav, p, 0.); }
-vec4 coastAt(vec2 p) { return textureLod(uShore, p / ${SIZE}. + .5, 0.); } // metres out to sea, unit vector to the land, how much of a beach
+vec4 coastAt(vec2 p) { return textureLod(uShore, p / SPAN + .5, 0.); } // metres out to sea, unit vector to the land, how much of a beach
 // Height and slope of the open sea, and how high the set stands.
 vec4 swell(vec2 p, float t) { vec4 r = vec4(0.), n = wav(p / 900.); p += (n.rg - .5) * 46.; float set = .55 + .9 * wav(p / 1300. - t * vec2(.0021, .0012)).b;
   const vec4 W[6] = vec4[6](${WAVES.map((w) => `vec4(${w.map(f).join(', ')})`).join(', ')});

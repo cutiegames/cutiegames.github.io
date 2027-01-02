@@ -1,6 +1,6 @@
 // Finding the way: shortest drive over the road network, turned into a line down the right-hand lane.
 import { clamp, wrapPi } from './util.js';
-export const ROADNAME = { coast: 'Coast road', roundabout: 'The roundabout', west: 'Lavender road', east: 'Olive road', north: 'Mountain road', south: 'Vineyard road', lake: 'Lake road', meadow: 'Meadow road', cape: 'Cape road', lookout: 'Lookout road' };
+export const ROADNAME = { coast: 'Coast road', roundabout: 'The roundabout', west: 'Monastery road', lavender: 'Lavender road', east: 'Olive road', stars: 'Star road', north: 'Mountain road', south: 'Vineyard road', ridge: 'Ridge road', lake: 'Lake road', forest: 'Forest road', meadow: 'Meadow road', valley: 'Valley road', poppy: 'Poppy road', cape: 'Cape road', shepherd: 'Shepherds’ road', marble: 'Marble road', kestrel: 'Kestrel road', thyme: 'Thyme road', plane: 'Plane tree road', goat: 'Goat road', heather: 'Heather road', pine: 'Pine road', amber: 'Amber road', lookout: 'Lookout road' };
 export class Nav {
   constructor(world) {
     this.w = world; this.roads = world.roads.filter((r) => !r.lane); this.base = []; let n = 0; for (const r of this.roads) { this.base.push(n); n += r.n; } this.n = n; this.links = new Map(); const id = (r, i) => this.base[this.roads.indexOf(r)] + i, add = (a, b, d) => { (this.links.get(a) || this.links.set(a, []).get(a)).push([b, d]); };

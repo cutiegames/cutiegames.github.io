@@ -1,11 +1,11 @@
 // Ground patches, road ribbons and the sea.
 import { THREE, U } from './engine.js';
-import { terrainMaterial, roadMaterial, waterMaterial, skyMaterial } from './paint.js';
-import { SIZE, HALF, ROAD_HALF } from './world.js';
+import { FAR, terrainMaterial, roadMaterial, waterMaterial, skyMaterial } from './paint.js';
+import { SX, SZ, HX, HZ, ROAD_HALF } from './world.js';
 import { clamp, lerp, smooth } from './util.js';
 
 export function buildGround(world, scene) {
-  const PATCH = 100, G = SIZE / PATCH, lods = [];
+  const PATCH = 100, GX = SX / PATCH, GZ = SZ / PATCH, lods = [];
   for (const cells of [80, 40, 20, 10]) {
     const P = [], S = [], idx = [], n = cells + 1, put = (i, j, s) => { P.push(i / cells, 0, j / cells); S.push(s); };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) put(i, j, 0);
@@ -13,10 +13,10 @@ export function buildGround(world, scene) {
     const edge = (f) => { const b = P.length / 3; for (let k = 0; k < n; k++) { const [i, j] = f(k); put(i, j, 0); put(i, j, 1); } for (let k = 0; k < cells; k++) { const a = b + k * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } };
     edge((k) => [k, cells]); edge((k) => [cells - k, 0]); edge((k) => [0, k]); edge((k) => [cells, cells - k]);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aSkirt', new THREE.BufferAttribute(new Float32Array(S), 1)); g.setIndex(idx);
-    const buf = new THREE.InstancedBufferAttribute(new Float32Array(G * G * 3), 3); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPatch', buf);
+    const buf = new THREE.InstancedBufferAttribute(new Float32Array(GX * GZ * 3), 3); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPatch', buf);
     const mesh = new THREE.Mesh(g, terrainMaterial(cells)); mesh.frustumCulled = false; mesh.renderOrder = 2; /* what stands on the ground is painted first, so hidden ground costs nothing */ scene.add(mesh); lods.push({ mesh, buf, g, n: 0 });
   }
-  const patches = []; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { let lo = 1e9, hi = -1e9; const x = i * PATCH - HALF, z = j * PATCH - HALF; for (let a = 0; a <= 20; a++) for (let b = 0; b <= 20; b++) { const h = world.heightAt(x + a * 5, z + b * 5); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi > -1.2) patches.push({ x, z, lo: lo - 2, hi: hi + 2 }); }
+  const patches = []; for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) { let lo = 1e9, hi = -1e9; const x = i * PATCH - HX, z = j * PATCH - HZ; for (let a = 0; a <= 20; a++) for (let b = 0; b <= 20; b++) { const h = world.heightAt(x + a * 5, z + b * 5); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi > -1.2) patches.push({ x, z, lo: lo - 2, hi: hi + 2 }); }
   const box = new THREE.Box3(), fr = new THREE.Frustum();
   // roads
   // Ribbons only carry the asphalt; its outline comes from the distance field, which is why corners come out rounded.
@@ -37,7 +37,7 @@ export function buildGround(world, scene) {
   const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); const sky = new THREE.Mesh(st, skyMaterial()); sky.frustumCulled = false; sky.renderOrder = 10; scene.add(sky);
   return { update(cam, frustum, far = 1, view = null) {
     if (view && cam.y > 7) { /* lower than that the point of the cake would show */ const w = CAKE / Math.PI / 2, half = view.half + 0.30, a = Math.floor((view.yaw - half) * w), n = Math.min(CAKE, Math.ceil((view.yaw + half) * w) - a), b = ((a % CAKE) + CAKE) % CAKE; sea.geometry.setDrawRange(slice[b], slice[b + n] - slice[b]); } else sea.geometry.setDrawRange(0, slice[CAKE]);
-    for (const l of lods) l.n = 0;
+    for (const l of lods) l.n = 0; FAR.value = far;
     for (const p of patches) { box.min.set(p.x, p.lo, p.z); box.max.set(p.x + PATCH, p.hi, p.z + PATCH); if (!frustum.intersectsBox(box)) continue; const dx = Math.max(Math.abs(cam.x - p.x - 50) - 50, 0), dz = Math.max(Math.abs(cam.z - p.z - 50) - 50, 0), d = Math.hypot(dx, dz), l = lods[d < 70 * far ? 0 : d < 190 * far ? 1 : d < 480 * far ? 2 : 3]; l.buf.array.set([p.x, p.z, PATCH], l.n++ * 3); }
     for (const l of lods) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; l.buf.needsUpdate = true; }
     sea.material.uniforms.uGrid.value.set(Math.round(cam.x), Math.round(cam.z), 0);

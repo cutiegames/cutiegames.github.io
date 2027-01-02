@@ -82,6 +82,6 @@ export class Drive {
       if (d < R) { const k = R - d; nx += dx * k; nz += dz * k; const hit = this.auto ? -(dx * s + dz * c) * this.v : -(dx * (s * this.v + c * this.side) + dz * (c * this.v - s * this.side)); if (!this.auto && hit > 0) { const back = o.dx !== undefined ? 0.6 : 1.12; /* another car gives way, a wall does not */ this.v += (dx * s + dz * c) * hit * back; this.side += (dx * c - dz * s) * hit * back; this.rate = (this.rate + clamp((dx * c - dz * s) * f * hit * 0.12, -1, 1)) * 0.9; if (hit > 3) this.bump = Math.min(1, hit / 12); if (hit > 1.2 && o.tree) this.shook = [o, hit]; if (o.dx !== undefined && hit > 0.4) o.hit = [-dx * hit * 0.75, -dz * hit * 0.75, clamp((dx * o.dz - dz * o.dx) * hit * 0.3, -2.5, 2.5)]; this.v *= 1 - Math.min(0.35, hit * 0.02); } else if (hit > 0.5) { if (hit > 3) this.bump = Math.min(1, hit / 12); this.v *= 1 - clamp(hit / (Math.abs(this.v) + 0.1), 0, 1) * 0.75; this.yaw += clamp((dx * c - dz * s) * 0.9 * dt * Math.min(sp, 8), -0.05, 0.05) * Math.sign(this.v); } } } }
     this.km += Math.hypot(nx - this.x, nz - this.z) / 1000; this.x = nx; this.z = nz;
     this.springs(dt, sea); if (this.air) { this.rate *= Math.exp(-0.6 * dt); this.yaw += this.rate * dt; } this.spin += (hand && !this.auto ? 0 : 1) * this.v * dt / 0.39;
-    return (h0 < -2 && !lake && w.sea.coast(this.x, this.z)[0] > 170) || Math.abs(nx) > 1070 || Math.abs(nz) > 1070;
+    return (h0 < -2 && !lake && w.sea.coast(this.x, this.z)[0] > 170) || Math.abs(nx) > 1770 || Math.abs(nz) > 970;
   }
 }

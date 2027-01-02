@@ -5,7 +5,7 @@ export { THREE };
 const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
 /** One set of uniforms, shared by every material. */
 export const U = {
-  uTime: { value: 0 }, uGlow: { value: 0 }, uNight: { value: 0 }, uMist: { value: 0 }, uBeam: { value: new THREE.Vector4(0, 0, 0, 1) }, uVanY: { value: 0 }, uCars: { value: [new THREE.Vector4(0, 9999, 0, 1), new THREE.Vector4(0, 9999, 0, 1), new THREE.Vector4(0, 9999, 0, 1)] }, uLamp: { value: new THREE.Vector4(0, -999, 0, 0) }, uPx: { value: 0.001 }, uCam: v3(), uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uShade: v3(0.7, 0.7, 0.85), uAir: v3(0.7, 0.8, 0.85),
+  uTime: { value: 0 }, uGlow: { value: 0 }, uNight: { value: 0 }, uMist: { value: 0 }, uBeam: { value: new THREE.Vector4(0, 0, 0, 1) }, uVanY: { value: 0 }, uCars: { value: [new THREE.Vector4(0, 9999, 0, 1), new THREE.Vector4(0, 9999, 0, 1), new THREE.Vector4(0, 9999, 0, 1)] }, uLamp: { value: new THREE.Vector4(0, -999, 0, 0) }, uPx: { value: 0.001 }, uReach: { value: 1 }, uCam: v3(), uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uShade: v3(0.7, 0.7, 0.85), uAir: v3(0.7, 0.8, 0.85),
   uSkyTop: v3(), uSkyMid: v3(), uSkyLow: v3(), uGrade: v3(1, 1, 1), uHonk: { value: new THREE.Vector4(0, 0, 0, 99) }, uVan: v3(), uRain: { value: new THREE.Vector4(0, 20, 0, 0) }, uKnock: { value: new THREE.Vector4(0, 0, 99, 0) }, uPool: { value: null },
   uNoise: { value: null }, uDab: { value: null }, uCell: { value: null }, uField: { value: null }, uMask: { value: null }, uH: { value: null }, uLane: { value: null }, uHill: { value: null }, uTread: { value: null }, uCloudMap: { value: null }, uPanA: { value: null }, uPanB: { value: null }, uPanOA: { value: new THREE.Vector4() }, uPanOB: { value: new THREE.Vector4() }, uPanMix: { value: 0 }, uLeaf: { value: null }, uWav: { value: null }, uShore: { value: null }, uRip: { value: null }, uRipAt: { value: new THREE.Vector4() },
   uShadowTex: { value: null }, uShadowMat: { value: new THREE.Matrix4() },
@@ -24,6 +24,13 @@ export const clearShelf = () => shelf.clear();
 /** Once the graphics card has a shape, our own copy of it is only weight: let it go. For shapes that never change and are never thrown away. */
 export function spent(g) { const drop = function () { this.array = new this.array.constructor(0); }; for (const k in g.attributes) g.attributes[k].onUpload(drop); if (g.index) g.index.onUpload(drop); return g; }
 
+/** Corners in 32 bytes in place of 60: place, direction (bytes), colour and kind (short whole numbers, see MOVE in paint.js), and a pivot only for what moves. */
+export function pack(g, p, n, c, a, v, order) {
+  const N = order ? order.length : p.length / 3, P = new Float32Array(N * 3), D = new Int8Array(N * 4), C = new Int16Array(N * 4), M = new Int16Array(N * 4), V = v ? new Float32Array(N * 3) : null;
+  for (let i = 0; i < N; i++) { const q = (order ? order[i] : i) * 3, o = i * 3, k = i * 4; P[o] = p[q]; P[o + 1] = p[q + 1]; P[o + 2] = p[q + 2]; for (let e = 0; e < 3; e++) { D[k + e] = Math.round(n[q + e] * 127); C[k + e] = Math.round(c[q + e] * 4096); M[k + e] = Math.round(a[q + e] * 256); } if (V) { V[o] = v[q]; V[o + 1] = v[q + 1]; V[o + 2] = v[q + 2]; } }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4)); g.setAttribute('aMat', new THREE.BufferAttribute(M, 4)); if (V) g.setAttribute('aPivot', new THREE.BufferAttribute(V, 3)); return g;
+}
+
 /** Collects simple solids into one geometry. mat: 0 plain, 1 window, 2 fur, 3 plaster, 4 roof tiles, 5 stone, 6 cloth, 7 metal, 8 lamp, 9 wood, 10 skin/eye gloss */
 export class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.a = []; this.v = []; this.i = []; this.j = []; this.h = []; this.big = []; this.split = false; this.stack = [new THREE.Matrix4()]; this.part = 0; this.pivot = [0, 0, 0]; }
@@ -39,13 +46,13 @@ export class Mesher {
       let x = P[i] * sx, y = P[i + 1] * sy, z = P[i + 2] * sz, nx = N[i], ny = N[i + 1], nz = N[i + 2], c = col; if (!even) { nx /= sx || 1e-9; ny /= sy || 1e-9; nz /= sz || 1e-9; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; }
       if (fn) { qv.set(x, y, z); wv.set(nx, ny, nz); c = fn(qv, wv) || col; x = qv.x; y = qv.y; z = qv.z; nx = wv.x; ny = wv.y; nz = wv.z; }
       const a0 = k[0] * nx + k[3] * ny + k[6] * nz, a1 = k[1] * nx + k[4] * ny + k[7] * nz, a2 = k[2] * nx + k[5] * ny + k[8] * nz, l = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2) || 1;
-      p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); no.push(a0 / l, a1 / l, a2 / l); co.push(c[0], c[1], c[2]); a.push(mat, ink, part); v.push(v0, v1, v2); }
+      p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); no.push(a0 / l, a1 / l, a2 / l); co.push(c[0], c[1], c[2]); a.push(mat, ink, part); v.push(v0, v1, v2); } if (part) this.parts = true;
     let to = this.i; if (this.split) { if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox, l = Math.hypot((b.max.x - b.min.x) * sx, (b.max.y - b.min.y) * sy, (b.max.z - b.min.z) * sz) * Math.cbrt(Math.abs(m.determinant())); to = l > 3 ? this.big : l > 1.25 ? this.i : l > 0.34 ? this.j : this.h; } // small things are only drawn close by
     if (geo.index) { const q = geo.index.array; for (let i = 0; i < q.length; i++) to.push(base + q[i]); } else for (let i = 0; i < n / 3; i++) to.push(base + i);
     return this;
   }
   /** Takes in something that was already built, with its own colours; what waits for a tint gets this one. */
-  join(g, tint = [1, 1, 1]) { const A = g.attributes, m = this.m, base = this.p.length / 3, k = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(); for (let i = 0; i < A.position.count; i++) { q.fromBufferAttribute(A.position, i).applyMatrix4(m); this.p.push(q.x, q.y, q.z); q.fromBufferAttribute(A.normal, i).applyMatrix3(k).normalize(); this.n.push(q.x, q.y, q.z); const r = A.aCol.getX(i); if (r < 0) this.c.push(tint[0] * -r, tint[1] * -r, tint[2] * -r); else this.c.push(r, A.aCol.getY(i), A.aCol.getZ(i)); this.a.push(A.aMat.getX(i), A.aMat.getY(i), A.aMat.getZ(i)); q.fromBufferAttribute(A.aPivot, i).applyMatrix4(m); this.v.push(q.x, q.y, q.z); } for (const i of g.index.array) this.i.push(base + i); return this; }
+  join(g, tint = [1, 1, 1]) { const A = g.attributes, m = this.m, base = this.p.length / 3, k = new THREE.Matrix3().getNormalMatrix(m), q = new THREE.Vector3(); for (let i = 0; i < A.position.count; i++) { q.fromBufferAttribute(A.position, i).applyMatrix4(m); this.p.push(q.x, q.y, q.z); q.fromBufferAttribute(A.normal, i).applyMatrix3(k).normalize(); this.n.push(q.x, q.y, q.z); const Q = 1 / 4096, r = A.aCol.getX(i) * Q; if (r < 0) this.c.push(tint[0] * -r, tint[1] * -r, tint[2] * -r); else this.c.push(r, A.aCol.getY(i) * Q, A.aCol.getZ(i) * Q); this.a.push(A.aMat.getX(i) / 256, A.aMat.getY(i) / 256, A.aMat.getZ(i) / 256); if (A.aPivot) { q.fromBufferAttribute(A.aPivot, i); this.parts = true; } else q.set(0, 0, 0); q.applyMatrix4(m); this.v.push(q.x, q.y, q.z); } for (const i of g.index.array) this.i.push(base + i); return this; }
   at(x, y, z, geo, col, mat, ink, fn, r = NONE, sx, sy, sz) { this.push(x, y, z, r[1], r[0], r[2]); this.add(geo, col, mat, ink, fn, sx, sy, sz); return this.pop(); }
   box(x, y, z, w, h, d, col, mat = 0, ink = 1, r) { return this.at(x, y, z, stock('box', () => new THREE.BoxGeometry(1, 1, 1)), col, mat, ink, null, r, w, h, d); }
   ball(x, y, z, rx, ry, rz, col, mat = 0, ink = 1, r, seg = 14, fn) { if (Mesher.low) { if (Math.max(rx, ry, rz) < 0.034) return this; seg = seg > 9 ? 7 : 5; } return this.at(x, y, z, stock('ball' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0))), col, mat, ink, fn, r, rx, ry, rz); }
@@ -56,10 +63,10 @@ export class Mesher {
   extrude(x, y, z, pts, depth, col, mat = 0, ink = 1, r) { const s = new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))); return this.at(x, y, z, new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }), col, mat, ink, null, r); }
   rounded(x, y, z, w, h, d, r, col, mat = 0, ink = 1, rr) { const s = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(d - 2 * r, 0.001), bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 1 }); g.translate(0, 0, -(d - 2 * r) / 2); return this.at(x, y, z, g, col, mat, ink, null, rr); }
   build() {
-    const g = new THREE.BufferGeometry(), f = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k);
-    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('aCol', f(this.c, 3)); g.setAttribute('aMat', f(this.a, 3)); g.setAttribute('aPivot', f(this.v, 3));
-    if (this.split) { const all = []; const mark = (a) => { for (const k of a) all.push(k); return all.length; }; g.userData.big = mark(this.big); g.userData.core = mark(this.i); g.userData.mid = mark(this.j); mark(this.h); this.i = all; } else g.userData.core = this.i.length;
-    g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return spent(g);
+    const g = new THREE.BufferGeometry(); let order = null;
+    if (this.split) { const all = []; const mark = (a) => { for (const k of a) all.push(k); return all.length; }; g.userData.big = mark(this.big); g.userData.core = mark(this.i); g.userData.mid = mark(this.j); mark(this.h); this.i = all; /* corners in the same order, so that a shader can tell small pieces by their number */ const N = this.p.length / 3, to = new Uint32Array(N).fill(4294967295), from = new Uint32Array(N); let m = 0; for (let k = 0; k < all.length; k++) { if (k === g.userData.big) g.userData.v1 = m; if (k === g.userData.core) g.userData.v2 = m; if (k === g.userData.mid) g.userData.v3 = m; const v = all[k]; if (to[v] === 4294967295) { from[m] = v; to[v] = m++; } all[k] = to[v]; } for (const k of ['v1', 'v2', 'v3']) g.userData[k] ??= m; order = from.subarray(0, m); } else g.userData.core = this.i.length;
+    pack(g, this.p, this.n, this.c, this.a, this.parts ? this.v : null, order); const count = g.attributes.position.count;
+    g.setIndex(count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return spent(g);
   }
 }
 
@@ -74,28 +81,44 @@ export class Pool {
 /** Many copies of one thing. Every frame the ones in view are gathered into a near and a far buffer, and those near the van into a shadow buffer. */
 /** How much of [everyone, the day people, the night people, those of the dark] is about just now: 0 to 1. */
 export const HUSH = [1, 1, 0, 0];
+/** Nothing may be seen to change shape: a copy that steps to a lighter or heavier shape dissolves from one into the other within this many seconds. */
+const SOFT = 0.45, NONE_ = 9, CELLW = 64;
+export const LOD = { snap: false };
 export class Scatter {
-  /** items: [x, y, z, scale, rotation, seed, r, g, b] */
-  constructor(scene, shadowScene, items, { near, mid, far, mat, farMat, shadowMat, range = 60, midRange = 0, cut = 1e9, radius = 4, shadowGeo, pool }) {
+  /** items: [x, y, z, scale, rotation, seed, r, g, b]. steps: [{ geo, to, count }] shapes of one crown that only differ in how many sprays are drawn; they blend by themselves. still: nothing moves, so whole squares of land can be skipped. */
+  constructor(scene, shadowScene, items, { near, mid, far, mat, farMat, shadowMat, range = 60, midRange = 0, cut = 1e9, radius = 4, shadowGeo, pool, still, steps }) {
+    if (still) { const key = (it) => Math.floor(it[0] / CELLW) + 200 + (Math.floor(it[2] / CELLW) + 200) * 1000; items = items.map((it) => [key(it), it]).sort((a, b) => a[0] - b[0]); this.cells = []; let last = -1; items.forEach(([k, it], i) => { const r = radius * it[3]; if (k !== last) { this.cells.push({ a: i, b: i, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }); last = k; } const c = this.cells[this.cells.length - 1]; c.b = i + 1; c.x0 = Math.min(c.x0, it[0] - r); c.x1 = Math.max(c.x1, it[0] + r); c.z0 = Math.min(c.z0, it[2] - r); c.z1 = Math.max(c.z1, it[2] + r); c.y0 = Math.min(c.y0, it[1] - r * 0.5); c.y1 = Math.max(c.y1, it[1] + r * 1.7); }); items = items.map((q) => q[1]); }
     this.n = items.length; this.d = new Float32Array(this.n * 9); this.e = pool ? new Float32Array(this.n * 3) : null; /* what a creature is busy with: head turn, attention and paw, stride */ items.forEach((it, i) => this.d.set(it, i * 9));
-    this.range = range; this.midRange = midRange; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool;
-    const mk = (geo, m, where) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.boundingSphere = geo.boundingSphere; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    this.lv = new Uint8Array(this.n).fill(NONE_); this.pv = new Uint8Array(this.n); this.pr = new Float32Array(this.n).fill(1); this.seen = new Uint32Array(this.n); this.frame = 1; this.last = 0;
+    this.range = range; this.midRange = midRange; this.cut = cut; this.radius = radius; this.lists = []; this.pool = pool; this.smooth = !!steps;
+    const mk = (geo, m, where, count) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.boundingSphere = geo.boundingSphere; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); if (count) g.setDrawRange(0, count);
       let buf = null, base = 0; if (pool) { base = pool.take(this.n); g.setAttribute('iI', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.n }, (_, i) => base + i), 1)); } else {
         buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.n * 9), 9); buf.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 2, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 3, 6)); }
       g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; where.add(mesh); const l = { mesh, buf, base, g, n: 0 }; this.lists.push(l); return l; };
-    this.near = mk(near, mat, scene); this.mid = mid ? mk(mid, mat, scene) : null; this.far = far ? mk(far, farMat || mat, scene) : null; this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
+    /* the shapes from heavy to light, each with the distance up to which it is used */
+    this.ways = steps ? steps.map((q) => ({ l: mk(q.geo, mat, scene, q.count), to: q.to })) : [{ l: mk(near, mat, scene), to: far ? range : 1e9 }, ...(mid ? [{ l: mk(mid, mat, scene), to: midRange }] : []), ...(far ? [{ l: mk(far, farMat || mat, scene), to: 1e9 }] : [])];
+    this.shadow = shadowMat ? mk(shadowGeo || near, shadowMat, shadowScene) : null;
   }
   update(cam, planes, focus, sr, reach = 1, back = null) {
-    const d = this.d, E = this.e, R = this.range * this.range * reach * reach, B = this.midRange * this.midRange * reach * reach, C = this.cut * this.cut * (this.cut < 1e8 ? reach * reach : 1); let grow = 1; for (const l of this.lists) l.n = 0;
-    const pl = this.pool, put = pl ? (l, o) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; const j = o / 3; a[q + 9] = E[j]; a[q + 10] = E[j + 1]; a[q + 11] = E[j + 2]; } : (l, o) => { const a = l.buf.array, q = l.n++ * 9; for (let k = 0; k < 9; k++) a[q + k] = d[o + k]; a[q + 3] *= grow; };
-    for (let i = 0, o = 0; i < this.n; i++, o += 9) {
-      const x = d[o], y = d[o + 1], z = d[o + 2], r = this.radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) continue; grow = q > C * 0.64 ? 1 - ((Math.sqrt(q / C) - 0.8) / 0.2) ** 2 : 1; // far things grow in slowly instead of appearing
-      if (this.gone && this.gone[i]) { grow *= HUSH[this.gone[i]]; if (grow < 0.02) continue; }
-      if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o);
+    const d = this.d, E = this.e, n = this.n, cut = this.cut < 1e8 ? this.cut * reach : 1e9, C = cut * cut, IN = C * 0.72, W = this.ways, nw = W.length, { lv, pv, pr, seen, pool: pl, radius } = this, f = ++this.frame, now = U.uTime.value, step = Math.min(Math.max(now - this.last, 0), 0.1) / SOFT, snap = LOD.snap; this.last = now; let grow = 1; for (const l of this.lists) l.n = 0;
+    /* k: how much of it is there, in the hundreds of the size. 1 to 15: this many sixteenths; 17 to 31: all but that many */
+    const put = pl ? (l, o, k) => { const a = pl.a, q = (l.base + l.n++) * 12; for (let j = 0; j < 9; j++) a[q + j] = d[o + j]; a[q + 3] = a[q + 3] * grow + k * 100; const j = o / 3; a[q + 9] = E[j]; a[q + 10] = E[j + 1]; a[q + 11] = E[j + 2]; } : (l, o, k) => { const a = l.buf.array, q = l.n++ * 9; for (let j = 0; j < 9; j++) a[q + j] = d[o + j]; a[q + 3] = a[q + 3] * grow + k * 100; };
+    const one = (i, o) => {
+      const x = d[o], y = d[o + 1], z = d[o + 2], r = radius * d[o + 3], dx = x - cam.x, dz = z - cam.z, q = dx * dx + dz * dz; if (q > C) { lv[i] = NONE_; pr[i] = 1; return; } grow = 1;
+      if (this.gone && this.gone[i]) { grow = HUSH[this.gone[i]]; if (grow < 0.02) return; }
+      if (this.shadow && Math.abs(x - focus.x) < sr + r && Math.abs(z - focus.z) < sr + r) put(this.shadow, o, 0);
       let on = true; for (let k = 0; k < 5; k++) { const p = planes[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } }
       if (!on && back && q < 90000) { on = true; for (let k = 0; k < 5; k++) { const p = back[k]; if (p.normal.x * x + p.normal.y * (y + r * 0.6) + p.normal.z * z + p.constant < -r) { on = false; break; } } } /* what the rear-view mirror sees */
-      if (on) { const e = 0.75 + 0.5 * (d[o + 5] % 1); put(q < R * e || !this.far ? this.near : this.mid && q < B * e ? this.mid : this.far, o); }
-    }
+      if (!on) return;
+      const e = this.smooth ? 1 : 0.8 + 0.4 * (d[o + 5] % 1), m = Math.sqrt(q); let to = nw - 1; for (let k = 0; k < nw - 1; k++) if (m < W[k].to * e * reach) { to = k; break; }
+      if (snap) { lv[i] = to; pr[i] = 1; } else if (seen[i] !== f - 1) { /* just came into the picture */ if (q > IN) { if (lv[i] === NONE_ || pr[i] < 1) { pv[i] = NONE_; lv[i] = to; pr[i] = Math.max(0, pr[i] < 1 ? pr[i] : 0); } else lv[i] = to; } else { lv[i] = to; pr[i] = 1; } }
+      else if (this.smooth) { lv[i] = to; } else if (lv[i] !== to && pr[i] >= 1) { pv[i] = lv[i]; lv[i] = to; pr[i] = 0; }
+      seen[i] = f;
+      if (pr[i] < 1) { const t = (pr[i] = Math.min(1, pr[i] + step)), k = Math.min(15, Math.max(1, Math.round(t * 16))); if (t < 1) { put(W[lv[i]].l, o, k); if (pv[i] !== NONE_) put(W[pv[i]].l, o, 16 + k); return; } }
+      put(W[lv[i]].l, o, 0); };
+    if (this.cells) { for (const c of this.cells) { const ex = Math.max(c.x0 - cam.x, cam.x - c.x1, 0), ez = Math.max(c.z0 - cam.z, cam.z - c.z1, 0); if (ex * ex + ez * ez > C) { if (!c.out) { c.out = 1; for (let i = c.a; i < c.b; i++) { lv[i] = NONE_; pr[i] = 1; } } continue; } c.out = 0;
+      const sh = this.shadow && c.x0 - focus.x < sr && focus.x - c.x1 < sr && c.z0 - focus.z < sr && focus.z - c.z1 < sr; if (!sh && !(back && ex * ex + ez * ez < 90000)) { let on = true; for (let k = 0; k < 5; k++) { const p = planes[k].normal; if (p.x * (p.x > 0 ? c.x1 : c.x0) + p.y * (p.y > 0 ? c.y1 : c.y0) + p.z * (p.z > 0 ? c.z1 : c.z0) + planes[k].constant < 0) { on = false; break; } } if (!on) continue; }
+      for (let i = c.a; i < c.b; i++) one(i, i * 9); } } else for (let i = 0; i < n; i++) one(i, i * 9);
     for (const l of this.lists) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (pl) { if (l.n) pl.tex.needsUpdate = true; } else if (l.n) { l.buf.clearUpdateRanges(); l.buf.addUpdateRange(0, l.n * 9); l.buf.needsUpdate = true; } }
   }
 }

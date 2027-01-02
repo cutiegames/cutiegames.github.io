@@ -1,6 +1,6 @@
 // Trees and bushes the way painters build them: a crown is a heap of rounded masses, every mass is covered in sprays of small leaves,
 // and each spray is lit by the mass it sits on. The method, the broad crowns and the leaf sprays follow Anime Meadow by Andrew DiZenzo (MIT, see CREDITS.md).
-import { THREE, Mesher, spent } from './engine.js';
+import { THREE, Mesher, spent, pack } from './engine.js';
 import { rng, TAU, lerp, clamp, smooth } from './util.js';
 
 // masses: x, y, z, half width, half height, in metres; the first is the heart. fork: where the trunk parts
@@ -27,8 +27,8 @@ export const SPECIES = {
 };
 
 /** Sprays over the masses, spread evenly on a spiral; what would be buried is left out. */
-export function crown(form, count, size, kind, seed) {
-  const R = rng(seed), base = form.masses, all = base.slice(), p = [], n = [], c = [], m = [], k = [], idx = [];
+export function crown(form, count, size, kind, seed, near = 0) {
+  const R = rng(seed), base = form.masses, all = base.slice(), p = [], n = [], c = [], m = [], k = [], idx = [], turnBy = [];
   if (count > 160 && !form.straight) for (const b of base) for (let i = 0; i < 2; i++) { const a = R() * TAU, v = R() * 1.0 - 0.2, f = Math.sqrt(1 - v * v) * 0.74, q = 0.42 + R() * 0.14; all.push([b[0] + Math.cos(a) * f * b[3], b[1] + v * 0.74 * b[4], b[2] + Math.sin(a) * f * b[3], b[3] * q, b[4] * q * 1.1]); } // smaller masses on the shoulders
   let lo = 1e9, hi = -1e9, wide = 0; const mid = [0, 0, 0]; for (const b of base) { lo = Math.min(lo, b[1] - b[4]); hi = Math.max(hi, b[1] + b[4]); mid[0] += b[0] / base.length; mid[2] += b[2] / base.length; } for (const b of base) wide = Math.max(wide, Math.hypot(b[0] - mid[0], b[2] - mid[2]) + b[3]); mid[1] = (lo + hi) / 2;
   const area = all.reduce((s, b) => s + b[3] * (b[3] + b[4]), 0), high = (hi - lo) / 2;
@@ -41,12 +41,14 @@ export function crown(form, count, size, kind, seed) {
       // how much leaf hangs overhead: the chord of a ray straight up through every mass
       let open = 0; for (const q of base) { const e = 1 - ((o[0] - q[0]) / q[3]) ** 2 - ((o[2] - q[2]) / q[3]) ** 2; if (e > 0) { const h = Math.sqrt(e) * q[4]; open += Math.max(0, q[1] + h - Math.max(o[1], q[1] - h)); } }
       let q = [d[0] / b[3], d[1] / b[4], d[2] / b[3]], l = Math.hypot(...q) || 1; q = q.map((x) => (x / l) * 0.72); const w = [o[0] - mid[0], (o[1] - mid[1]) * (wide / high) * 0.7, o[2] - mid[2]]; l = Math.hypot(...w) || 1; q = [q[0] + (w[0] / l) * 0.38, q[1] + (w[1] / l) * 0.38 + 0.06, q[2] + (w[2] / l) * 0.38]; l = Math.hypot(...q) || 1;
-      const s = size * (inner ? 1.15 : sprig ? 0.62 : 0.76 + R() * 0.42), dim = (0.50 + 0.50 * Math.exp((-open * 0.95) / high)) * (form.low ? 0.62 + 0.38 * Math.min(1, o[1] / 0.7) : 1), ang = R(), at = p.length / 3;
+      turnBy.push([...o, inner || sprig ? 1 : 0]); const s = size * (inner ? 1.15 : sprig ? 0.62 : 0.76 + R() * 0.42), dim = (0.50 + 0.50 * Math.exp((-open * 0.95) / high)) * (form.low ? 0.62 + 0.38 * Math.min(1, o[1] / 0.7) : 1), ang = R(), at = p.length / 3;
       for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(...o); n.push(q[0] / l, q[1] / l, q[2] / l); c.push(x, y, s); m.push(kind + Math.min(high, 7.9) / 8, ang, dim * (0.92 + R() * 0.06)); k.push(mid[0], mid[1], mid[2], wide); } idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
     }
   }
-  // sprays in a shuffled order: every part of the crown fills in evenly
-  const g = new THREE.BufferGeometry(), f = (a, w) => new THREE.BufferAttribute(new Float32Array(a), w); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('aCol', f(c, 3)); g.setAttribute('aMat', f(m, 3)); g.setAttribute('aCrown', f(k, 4)); g.setIndex(idx); g.computeBoundingSphere(); return spent(g);
+  /* whoever comes first stays longest as you drive away: each next spray is the one furthest from all before it, so a crown of any number of sprays has the same outline */
+  if (near) { const N = turnBy.length, far = new Float64Array(N).fill(1e9), rank = new Float64Array(N), main = turnBy.map((_, i) => i).filter((i) => !turnBy[i][3]), rest = turnBy.map((_, i) => i).filter((i) => turnBy[i][3]), done = new Uint8Array(N); let at = main[0] ?? 0; main.forEach((_, q) => { rank[at] = q / main.length; done[at] = 1; let b = -1, bd = -1; for (const i of main) { if (done[i]) continue; const d = (turnBy[i][0] - turnBy[at][0]) ** 2 + (turnBy[i][1] - turnBy[at][1]) ** 2 + (turnBy[i][2] - turnBy[at][2]) ** 2; if (d < far[i]) far[i] = d; if (far[i] > bd) { bd = far[i]; b = i; } } at = b; }); rest.forEach((i, q) => { rank[i] = 0.3 + 0.7 * ((q * 0.618) % 1); });
+    const order = rank.length ? Array.from(rank.keys()).sort((a, b) => rank[a] - rank[b]) : []; idx.length = 0; order.forEach((i, q) => { const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); for (let v = 0; v < 4; v++) { c[(b + v) * 3] *= 1 + q / N; c[(b + v) * 3 + 1] *= 1 + near / 100; } }); }
+  const g = new THREE.BufferGeometry(), f = (a, w) => new THREE.BufferAttribute(new Float32Array(a), w); g.setAttribute('position', f(p, 3)); g.setAttribute('normal', f(n, 3)); g.setAttribute('aCol', f(c, 3)); g.setAttribute('aMat', f(m, 3)); g.setAttribute('aCrown', f(k, 4)); g.setIndex(idx); g.computeBoundingSphere(); g.userData.sprays = idx.length / 6; return spent(g);
 }
 
 /** A tapering limb along a smooth line. flare spreads its foot into roots. */
@@ -86,5 +88,5 @@ export function stone(seed, detail, tall = 0.72) {
   const E = 0.012 * (12 / (detail + 4)); const tan = new THREE.Vector3(), bit = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), pt = (q, w) => { q.normalize(); const [r, e, f] = at(q.x, q.y, q.z); if (w) { w[0] = e; w[1] = f; w[2] = r; } return q.multiplyScalar(r); }, info = [0, 0, 0], junk = null;
   for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); tan.set(v.y, -v.x, 0.01).cross(v).normalize(); bit.crossVectors(v, tan); a.copy(v).addScaledVector(tan, E); b.copy(v).addScaledVector(bit, E); const o = v.clone(); pt(o, info); pt(a, junk); pt(b, junk); a.sub(o); b.sub(o); a.cross(b).normalize(); if (a.dot(v) < 0) a.negate(); out.set([o.x, o.y, o.z], i * 3); nor.set([a.x, a.y, a.z], i * 3); col.set([clamp(1 - info[0] / 0.09, 0, 1), info[1], 0], i * 3); }
   g.setAttribute('position', new THREE.BufferAttribute(out, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.deleteAttribute('uv');
-  const q = new THREE.BufferGeometry(), all = (w) => new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0).map(w), 3); q.setAttribute('position', g.attributes.position); q.setAttribute('normal', g.attributes.normal); q.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); q.setAttribute('aMat', all((_, i) => [16, 0.7, 0][i % 3])); q.setAttribute('aPivot', all(() => 0)); const id = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) id[i] = i; q.setIndex(new THREE.BufferAttribute(id, 1)); return q;
+  const q = new THREE.BufferGeometry(), mats = new Float32Array(p.count * 3).map((_, i) => [16, 0.7, 0][i % 3]); pack(q, out, nor, col, mats); const id = new Uint32Array(p.count); for (let i = 0; i < p.count; i++) id[i] = i; q.setIndex(new THREE.BufferAttribute(id, 1)); return q;
 }

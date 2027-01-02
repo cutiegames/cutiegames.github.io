@@ -2,7 +2,7 @@
 import { Mesher } from './engine.js';
 import { KIND, stand, INK, WHITE } from './animals.js';
 import { rng, TAU } from './util.js';
-import { coast, SIZE, N } from './world.js';
+import { coast, CELL, HX, HZ, NX } from './world.js';
 export const OUTINGS = ['picnic', 'hive', 'hearth', 'log'];
 const RED = [0.90, 0.33, 0.33], CLOTH = [0.99, 0.96, 0.90], WICKER = [0.80, 0.58, 0.34], BREAD = [0.90, 0.68, 0.38], MELON = [0.98, 0.36, 0.38], RIND = [0.36, 0.66, 0.34];
 export function outings({ world, geos, put }) {
@@ -28,6 +28,6 @@ export function outings({ world, geos, put }) {
   const LK = world.lookout; for (const [n, x, y, z, r] of world.viewers || []) put(n === 's' ? any(SIT) : n === 'k' ? 'w_bunny' : any(['w_fox', 'w_koala', 'w_pig', 'w_frog', 'w_dog']), x, z, r, 1.1, y); if (LK) for (const [n, a, d, r] of [['guide', 0.6, 3.2, 2.6], ['w_bear', 1.3, 4.6, 0.6], ['kitty3', 4.4, 5.2, 1], ['guitar', 0, 0, 0]]) { const x = n === 'guitar' && LK.tree ? LK.tree[0] : LK.x + Math.sin(a) * d, z = n === 'guitar' && LK.tree ? LK.tree[1] : LK.z + Math.cos(a) * d; if (n === 'guitar') { const b = Math.atan2(LK.x - x, LK.z - z); put(n, x + Math.sin(b) * 1.74, z + Math.cos(b) * 1.74, b, 1.1, LK.y + 0.48); } else if (world.roadDistAt(x, z) > 7) put(n, x, z, r, 1.1); }
   // the farms: a farmer by the vegetables, goats in the yard, somebody in the shade of the vines
   for (const [k, f] of (world.farms || []).entries()) for (const [n, a, b, r, s] of [[k & 1 ? 'beekeeper' : 'shepherd', -6, 0.2, 2.6, 1.12], ['goat', 1.6, 3.4, k, 1.05], ['brown', 0.2, 6.4, k * 2.1, 1.05], ['goat', 12.4, 2.4, k + 2, 0.8], ['s_' + ['panda', 'bear', 'rabbit', 'otter'][k % 4], 9.4, 8.8, -2, 1.1], ['kitty2', -1.4, 11.2, 0.4, 1.1]]) { const [x, z] = f.at(a, b); if (geos[n]) put(n, x, z, f.rot + r, s, a === 9.4 ? f.floor[2] + 0.13 : undefined); }
-  for (const [x, z] of done) { const M = N, c = (v) => Math.floor((v / SIZE + 0.5) * N); for (let j = c(z - 2.2); j <= c(z + 2.2); j++) for (let i = c(x - 2.2); i <= c(x + 2.2); i++) if (!world.mask[(j * M + i) * 4 + 3]) world.mask[(j * M + i) * 4 + 3] = 38; } // short grass under a blanket
+  for (const [x, z] of done) { const M = NX, c = (v) => Math.floor((v + HX) / CELL), e = (v) => Math.floor((v + HZ) / CELL); for (let j = e(z - 2.2); j <= e(z + 2.2); j++) for (let i = c(x - 2.2); i <= c(x + 2.2); i++) if (!world.mask[(j * M + i) * 4 + 3]) world.mask[(j * M + i) * 4 + 3] = 38; } // short grass under a blanket
   world.outings = done;
 }

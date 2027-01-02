@@ -3,7 +3,7 @@
 import { beachBall } from './skin.js';
 import { THREE, Mesher } from './engine.js';
 import { TAU, clamp, rng, smooth } from './util.js';
-import { shoreAt, coast, beachiness } from './world.js';
+import { spine, shoreAt, coast, beachiness } from './world.js';
 
 const { max, min, abs, sqrt, hypot, sin, cos, sign, PI } = Math, G = 11.5, VAN = { hw: 1.0, hl: 2.12, lo: 0.16, hi: 2.1, m: 1500 };
 const WOOD = [0.80, 0.60, 0.38], PALE = [0.90, 0.74, 0.50], ORANGE = [0.98, 0.58, 0.20], WHITE = [0.99, 0.97, 0.92], HAY = [0.95, 0.79, 0.42], CLAY = [0.90, 0.53, 0.35], RED = [0.93, 0.34, 0.30];
@@ -115,8 +115,8 @@ export class Things {
     for (const v of W.villages) for (const e of [70, -70]) { const r = v.road, i0 = ((v.i + e) % r.n + r.n) % r.n; for (let q = 0; q < 5; q++) { const i = (i0 + q * 2) % r.n, [tx, tz] = r.tan(i), o = 5.15, sd = e > 0 ? 1 : -1, x = r.x[i] - tz * o * sd, z = r.z[i] + tx * o * sd; if (W.roadDistAt(x, z) > 4.8 && free(x, z, 0.6) && room(x, z, 1.2)) { P('cone', x, z); taken.push([x, z, 0.4]); } } }
     for (const f of W.farms || []) for (let q = 0, n = 0; q < 60 && n < 6; q++) { const a = R() * TAU, d = 21 + R() * 24, x = f.x + cos(a) * d, z = f.z + sin(a) * d; if (W.roadDistAt(x, z) < 9 || !flat(x, z, 1.4, 0.22) || !free(x, z, 1.6) || !room(x, z, 5) || W.plants.some((p) => abs(p[1] - x) < 2 && abs(p[3] - z) < 2)) continue; n++; P('bale', x, z); taken.push([x, z, 1]); }
     // skittles on the sand, with a ball to roll at them; buoys that mark where people swim
-    let sets = 0; for (let q = 0; q < 900 && sets < 7; q++) { const [x, z] = shoreAt(R() * TAU, 13 + R() * 5); if (beachiness(x, z) < 0.62 || !flat(x, z, 3, 0.3) || !free(x, z, 3.5) || !room(x, z, 90) || (W.beach || []).some((b) => hypot(b.x - x, b.z - z) < 7)) continue; const gx = coast(x + 3, z) - coast(x - 3, z), gz = coast(x, z + 3) - coast(x, z - 3), y = Math.atan2(gx, gz) + PI / 2, p = at(x, z, y); sets++; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) P('pin', ...p((i - r / 2) * 0.72, r * 0.62)); P('bowl', ...p(0.3, -7)); taken.push([x, z, 5]); }
-    this.buoys = []; for (let q = 0; q < 500 && this.buoys.length < 34; q++) { const [x, z] = shoreAt(R() * TAU, -34 - R() * 7); if (beachiness(...shoreAt(Math.atan2(z / 415, x / 850), 6)) < 0.5 || H(x, z) > -1.6 || !room(x, z, 24)) continue; const b = P('buoy', x, z, { y: -0.3, anchor: 1 }); taken.push([x, z, 1]); this.buoys.push(b); }
+    let sets = 0; for (let q = 0; q < 2600 && sets < 15; q++) { const [x, z] = shoreAt(R() * TAU, 13 + R() * 5); if (beachiness(x, z) < 0.62 || !flat(x, z, 3, 0.3) || !free(x, z, 3.5) || !room(x, z, 90) || (W.beach || []).some((b) => hypot(b.x - x, b.z - z) < 7)) continue; const gx = coast(x + 3, z) - coast(x - 3, z), gz = coast(x, z + 3) - coast(x, z - 3), y = Math.atan2(gx, gz) + PI / 2, p = at(x, z, y); sets++; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) P('pin', ...p((i - r / 2) * 0.72, r * 0.62)); P('bowl', ...p(0.3, -7)); taken.push([x, z, 5]); }
+    this.buoys = []; for (let q = 0; q < 500 && this.buoys.length < 34; q++) { const [x, z] = shoreAt(R() * TAU, -34 - R() * 7); if (beachiness(...shoreAt(Math.atan2(z - spine(x), x), 6)) < 0.5 || H(x, z) > -1.6 || !room(x, z, 24)) continue; const b = P('buoy', x, z, { y: -0.3, anchor: 1 }); taken.push([x, z, 1]); this.buoys.push(b); }
     for (const [x, z, , ] of W.toys?.ball || []) P('ball', x, z); for (const [x, z] of W.toys?.ring || []) P('ring', x, z); this.all.forEach((b, i) => { b.id = i; });
   }
 }

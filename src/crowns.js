@@ -1,6 +1,7 @@
 // What makes each village recognisable from far away: one big thing above the roofs, different everywhere, and houses down the cliff at Kallisti.
 import { THREE, Mesher } from './engine.js';
 import { TAU, rng } from './util.js';
+import { crownTen } from './ten.js';
 import { church, dome, gable, windmill, windowAt, pot, FLOWERS } from './town.js';
 const W = [0.985, 0.970, 0.935], CLAY = [0.90, 0.53, 0.35], WOOD = [0.62, 0.45, 0.32], BLUE = [0.22, 0.46, 0.76], GOLD = [0.90, 0.72, 0.34], DARK = [0.34, 0.40, 0.52], STONE = [0.88, 0.79, 0.65], TRIM = [0.95, 0.89, 0.79];
 
@@ -9,14 +10,14 @@ export const hole = (m, x, y, z, w, h, c = DARK, trim = W, mat = 1) => { m.box(x
 const four = (m, r, f) => { for (let k = 0; k < 4; k++) { m.push(0, 0, 0, k * Math.PI / 2); f(r, k); m.pop(); } };
 const cross = (m, x, y, z, s = 1) => { m.ball(x, y, z, 0.16 * s, 0.18 * s, 0.16 * s, GOLD, 7, 0.5); m.box(x, y + 0.65 * s, z, 0.09 * s, 1.1 * s, 0.09 * s, GOLD, 7, 0.6); m.box(x, y + 0.82 * s, z, 0.5 * s, 0.09 * s, 0.09 * s, GOLD, 7, 0.6); };
 /** A bell tower: plain below, arches with bells above, a cap of tiles or a small dome on top. */
-function tower(m, w, h, wall, cap, { mat = 3, point = 0, trim = W, clock = false } = {}) {
+export function tower(m, w, h, wall, cap, { mat = 3, point = 0, trim = W, clock = false } = {}) {
   m.box(0, h / 2 - 1, 0, w, h + 2, w, wall, mat, 1); m.box(0, 0.5, 0, w + 0.35, 1, w + 0.35, trim, mat, 0.8); m.box(0, h * 0.5, 0, w + 0.22, 0.22, w + 0.22, trim, 3, 0.8); m.box(0, h, 0, w + 0.55, 0.34, w + 0.55, trim, 3, 0.9);
   four(m, w / 2, (r) => { m.box(0, h * 0.3, r + 0.03, 0.55, 1.4, 0.1, DARK, 1, 0.6); if (clock) { m.cyl(0, h * 0.78, r + 0.05, 1.05, 1.05, 0.16, W, 0, 1, [Math.PI / 2, 0, 0], 22); m.box(0, h * 0.78 + 0.3, r + 0.15, 0.14, 0.8, 0.12, DARK, 0, 0); m.box(0.25, h * 0.78, r + 0.15, 0.62, 0.14, 0.12, DARK, 0, 0); } else m.box(0, h * 0.72, r + 0.03, 0.6, 1.5, 0.1, DARK, 1, 0.6); });
   const b = w * 0.86, H = w * 0.95; m.box(0, h + 0.17 + H / 2, 0, b, H, b, wall, mat, 1); four(m, b / 2, (r) => { hole(m, 0, h + 0.4, r, b * 0.42, H * 0.5, DARK, trim); m.cyl(0, h + 0.17 + H * 0.52, r + 0.12, b * 0.17, b * 0.07, b * 0.24, GOLD, 7, 0.7, undefined, 10); }); const y = h + 0.17 + H; m.box(0, y + 0.13, 0, b + 0.5, 0.28, b + 0.5, trim, 3, 0.9);
   if (point) { m.at(0, y + 0.27 + point / 2, 0, new THREE.ConeGeometry(b * 0.76, point, 4), cap, 4, 1, null, [0, Math.PI / 4, 0]); cross(m, 0, y + point + 0.35, 0); } else { m.cyl(0, y + 0.5, 0, b * 0.44, b * 0.42, 0.6, wall, mat, 0.8, undefined, 16); m.at(0, y + 0.8, 0, new THREE.SphereGeometry(b * 0.46, 18, 8, 0, TAU, 0, Math.PI / 2), cap, 11, 1); cross(m, 0, y + 0.85 + b * 0.46, 0); }
 }
 /** A big church: nave with a tiled or flat roof, a drum with windows and a great dome over the middle. */
-function basilica(m, wall, cap, { tiles = false, w = 9, d = 15, h = 6.4, r = 3.4 } = {}) {
+export function basilica(m, wall, cap, { tiles = false, w = 9, d = 15, h = 6.4, r = 3.4 } = {}) {
   m.box(0, -1.4, 0, w + 5, 3, d + 5, STONE, 5, 0.9); for (let k = 0; k < 4; k++) m.box(0, 0.02 - k * 0.24, d / 2 + 2.6 + k * 0.45, 5 + k * 0.7, 0.26, 0.9, TRIM, 3, 0.7); m.box(0, h / 2, 0, w, h, d, wall, 3, 1); m.box(0, h, 0, w + 0.45, 0.3, d + 0.45, W, 3, 0.8); m.box(0, 0.5, 0, w + 0.2, 1, d + 0.2, wall.map((v) => v * 0.86), 3, 0.8);
   // side arms make the plan a cross
   m.box(0, h / 2, -d * 0.12, w + 5, h, 6.4, wall, 3, 1); m.box(0, h, -d * 0.12, w + 5.4, 0.3, 6.8, W, 3, 0.8);
@@ -53,7 +54,7 @@ export function crownVillages(world, put, STYLE) {
   for (const v of world.villages) { const P = v.plaza, R = rng(v.id.charCodeAt(2) * 57), m = new Mesher(); let last = -9; for (let i = 0; i < 120; i++) { const a = i * TAU / 120, sx = Math.cos(a), sz = Math.sin(a); if (i - last < 4) continue; for (let r = 11; r < 24; r += 0.5) { const x = P.x + sx * r, z = P.z + sz * r, lo = H(x, z), hi = H(x + sx * 2.6, z + sz * 2.6); if (hi - lo < 2.4) continue; if (world.laneDistAt(x, z) < 2.6 || world.roadDistAt(x, z) < 6 || world.houses.some((h) => Math.hypot(h.x - x, h.z - z) < Math.max(h.w, h.d) * 0.62)) break; last = i; const k = R(), ry = Math.atan2(-sx, -sz), t = hi - lo, kind = v.style === 'rose' ? (k < 0.4 ? 'oleander' : 'bougain') : 'bougain';
         if (k < 0.62) { world.plants.push([kind, x + sx * 0.7, lo + t * (0.25 + R() * 0.35), z + sz * 0.7, 0.8 + R() * 0.55, R()]); if (R() < 0.5) world.plants.push(['bougain', x + sx * 2.0, hi - 0.5, z + sz * 2.0, 0.7 + R() * 0.4, R()]); } else { m.push(x - sx * 0.1, lo, z - sz * 0.1, ry); m.box(0, 0.5, 0.1, 2.3, 0.16, 0.7, W, 3, 0.7); for (const q of [1, -1]) m.box(q * 0.8, 0.2, 0.05, 0.25, 0.6, 0.5, W, 3, 0.6); pot(m, R, -0.65, 0.1, 0.58, 1.1); pot(m, R, 0.65, 0.1, 0.58, 0.9); m.pop(); } break; } } if (m.p.length) put(m.build()); }
   for (const v of world.villages) {
-    const s = STYLE[v.style], R = rng(v.id.charCodeAt(0) * 31);
+    const s = STYLE[v.style], R = rng(v.id.charCodeAt(0) * 31); crownTen({ v, s, R, place, trees, spot, put, clear, world, T, H });
     if (v.style === 'santorini') { trees('cypress', place(v, 11, (m) => { basilica(m, W, BLUE); m.push(6.6, 0, 6.4); tower(m, 3.0, 9.5, W, BLUE); m.pop(); }), 6); cascade(world, put, v, s, R, T); }
     if (v.style === 'lemon') trees('lemon', place(v, 9, (m) => { m.push(-1.5, 0, 0, 0, 0, 0, 0.72); basilica(m, [1, 0.84, 0.47], [0.36, 0.62, 0.50], { tiles: false }); m.pop(); m.push(5.4, 0, 2.6); tower(m, 3.4, 15, [1, 0.80, 0.42], CLAY, { point: 4.6, clock: true }); m.pop(); }), 8, 1.2);
     if (v.style === 'harbour') trees('pine', place(v, 10, (m) => { m.push(0, 0, 0, 0, 0, 0, 0.8); basilica(m, W, [0.86, 0.36, 0.30]); m.pop(); for (const q of [1, -1]) { m.push(q * 5.2, 0, 4.6); tower(m, 2.5, 8.6, W, [0.86, 0.36, 0.30]); m.pop(); } }), 5);

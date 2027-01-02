@@ -9,8 +9,8 @@ const W = [0.985, 0.970, 0.935], CLAY = [0.90, 0.53, 0.35], WOOD = [0.62, 0.45, 
 export function placeFarms(world, put, STYLE) {
   const R = rng(83), H = world.heightAt, farms = (world.farms = []), near = (l, x, z, r) => l.some((q) => Math.hypot(q[0] - x, q[1] - z) < r), crops = Object.values(world.crops || {}).filter(Array.isArray);
   const clear = (x, z, r) => { for (const l of [world.plants, world.rocks]) for (let i = l.length - 1; i >= 0; i--) { const p = l[i], o = l === world.plants ? 1 : 0; if (Math.hypot(p[o] - x, p[o + 2] - z) < r) l.splice(i, 1); } };
-  for (let t = 0; t < 9000 && farms.length < 11; t++) {
-    const x = (R() - 0.5) * 1760, z = (R() - 0.5) * 860, y = H(x, z), rd = world.roadDistAt(x, z); if (rd < 11.5 || y < 5 || world.villages.some((v) => Math.hypot(v.x - x, v.z - z) < 175) || farms.some((f) => Math.hypot(f.x - x, f.z - z) < 210)) continue;
+  for (let t = 0; t < 26000 && farms.length < 26; t++) {
+    const x = (R() - 0.5) * 2900, z = (R() - 0.5) * 1440, y = H(x, z), rd = world.roadDistAt(x, z); if (rd < 11.5 || y < 5 || world.villages.some((v) => Math.hypot(v.x - x, v.z - z) < 175) || farms.some((f) => Math.hypot(f.x - x, f.z - z) < 210)) continue;
     const n = world.nearestRoad(x, z); if (!n || n.road.lane) continue; const d = Math.hypot(n.road.x[n.i] - x, n.road.z[n.i] - z); if (d < 27 || d > 58 || y < 5 || coast(x, z) < 34 || Math.abs(y - n.road.y[n.i]) > 7) continue;
     if ((world.sights || []).some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 70) || Math.hypot(world.lake.x - x, world.lake.z - z) < 95 || crops.some((c) => c.some((p) => Math.hypot(p[0] - x, p[2] - z) < 21))) continue;
     let lo = 1e9, hi = -1e9, road = 99; for (let k = 0; k < 24; k++) for (const q of [5, 11, 17]) { const X = x + Math.cos(k * TAU / 24) * q, Z = z + Math.sin(k * TAU / 24) * q, h = H(X, Z); if (q < 17) { lo = Math.min(lo, h); hi = Math.max(hi, h); } road = Math.min(road, world.roadDistAt(X, Z)); } if (hi - lo > 4.2 || road < 7) continue;

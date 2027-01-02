@@ -1,13 +1,13 @@
 // Shared shader code. Colours are display colours: what is written is what is seen. The palette, the water depth ramp and
 // the idea of painting everything with one tile of brush dabs come from Shadeland by Shikhar (MIT, see CREDITS.md).
 import { SEA_GLSL } from './waves.js';
-import { SIZE, N } from './world.js';
+import { SX, SZ, NX, NZ } from './world.js';
 
 export const COMMON = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 #define TAU 6.2831853
 #define sat(x) clamp(x, 0., 1.)
-uniform float uTime, uGlow, uNight, uMist, uPx, uVanY; uniform vec4 uBeam, uCars[3]; // van place, way it points
+uniform float uTime, uGlow, uNight, uMist, uReach, uPx, uVanY; uniform vec4 uBeam, uCars[3]; // van place, way it points
 uniform vec3 uCam, uSun, uSunCol, uShade, uAir, uSkyTop, uSkyMid, uSkyLow, uGrade;
 uniform vec4 uHonk;           // xyz where, w seconds since
 uniform vec3 uVan;            // xz place, z speed
@@ -17,25 +17,26 @@ uniform sampler2D uNoise, uDab, uCell, uField, uMask, uH, uLane, uCloudMap, uHil
 uniform sampler2DShadow uShadowTex; uniform mat4 uShadowMat;
 // leaves and washing between the eye and the van make room, so that the van is always in sight
 bool hides(vec3 w, float rough) { vec3 v = vec3(uVan.x, uVanY + 1.2, uVan.y) - uCam, q = w - uCam; float l = length(v); if (l < 4. || l > 24.) return false; v /= l; float t = dot(q, v); return t < l - 3.2 && length(q - v * t) + rough * 1.6 < mix(1.1, 2.3, sat(t / (l - 3.2))); }
+const vec2 SPAN = vec2(${SX}., ${SZ}.); // metres the maps of the island cover
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 h32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 // Exact ground height, for vertices.
 float groundAt(vec2 p) {
-  vec2 q = clamp((p / ${SIZE}. + .5) * ${N}. - .5, 0., ${N - 1}.001 - 1.); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
+  vec2 q = clamp((p / SPAN + .5) * vec2(${NX}., ${NZ}.) - .5, vec2(0.), vec2(${NX - 2}.999, ${NZ - 2}.999)); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
   return mix(mix(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r, f.x), f.y);
 }
 // Long slow gusts that roll over the island: grass, bushes and trees all bend to the same one.
 vec2 windAt(vec2 at) { float r = textureLod(uNoise, at / 94. - vec2(uTime * .0068, uTime * .0026), 0.).r; return vec2(.86, .34) * (.10 + .62 * smoothstep(.50, .74, r)); }
-vec4 fieldAt(vec2 p) { return textureLod(uField, p / ${SIZE}. + .5, 0.); } // height, slope x, slope z, metres to the road
+vec4 fieldAt(vec2 p) { return textureLod(uField, p / SPAN + .5, 0.); } // height, slope x, slope z, metres to the road
 /* how flat the grass lies here, and which way: only near the van */
 vec3 treadAt(vec2 p) { vec2 q = abs(p - uVan.xy); vec4 t = textureLod(uTread, p / 64. + .5 / 256., 0.); return vec3(t.r, (t.gb - .502) * 2.) * smoothstep(31., 26., max(q.x, q.y)); }
-float laneAt(vec2 p) { return textureLod(uLane, p / ${SIZE}. + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
-vec4 maskAt(vec2 p) { return textureLod(uMask, p / ${SIZE}. + .5, 0.); }   // shade, paving, lushness, crop
+float laneAt(vec2 p) { return textureLod(uLane, p / SPAN + .5, 0.).r * 12.; } // metres to the middle of the nearest village lane
+vec4 maskAt(vec2 p) { return textureLod(uMask, p / SPAN + .5, 0.); }   // shade, paving, lushness, crop
 ${SEA_GLSL}float cloudT(vec3 p) { vec2 q = (p.xz - uSun.xz / max(uSun.y, .3) * p.y) / 3200. + .5; return textureLod(uCloudMap, q, 0.).r; } // sunlight that gets past the clouds
 /* shade of the land itself: how high the shadow of the hills reaches at this spot, and how far away the hill is that throws it */
-float hillShade(vec3 p) { vec2 k = textureLod(uHill, p.xz / ${SIZE}. + .5, 0.).rg; float w = .5 + k.g * 14., d = textureLod(uDab, (p.xz + p.y * .6) / 23., 0.).r - .5; return smoothstep(-w, w, p.y + .4 - k.r + d * (1. + k.g * 22.)); }
+float hillShade(vec3 p) { vec2 k = textureLod(uHill, p.xz / SPAN + .5, 0.).rg; float w = .5 + k.g * 14., d = textureLod(uDab, (p.xz + p.y * .6) / 23., 0.).r - .5; return smoothstep(-w, w, p.y + .4 - k.r + d * (1. + k.g * 22.)); }
 /* the air over far water, along a level direction: gold under a low sun, blue everywhere else */
 vec3 seaAir(vec2 d) { float w = clamp((uSkyLow.r - uSkyLow.b) * 2.2, 0., 1.) * (1. - uNight), s = pow(clamp(dot(normalize(d + 1e-4), normalize(uSun.xz + 1e-4)) * .5 + .5, 0., 1.), 2.5); return mix(uAir, mix(uSkyMid, uSkyTop, .30) * vec3(1.02, 1., 1.02), .78 * w * (1. - s)); }
 float cloudShade(vec3 p) { return mix(.22, 1., smoothstep(.03, .5, cloudT(p))); }
@@ -45,6 +46,10 @@ float shadeAt(vec3 w) { float k = hillShade(w) * cloudShade(w); vec4 c = uShadow
 `;
 
 export const FRAG = /* glsl */ `
+/* a fixed grain of 8 by 8 dots: one shape goes where the other one comes */
+float grain(vec2 f) { ivec2 i = ivec2(f) & 7; int a = i.x ^ i.y, v = ((a & 1) << 5) | ((i.y & 1) << 4) | ((a & 2) << 2) | ((i.y & 2) << 1) | ((a & 4) >> 1) | ((i.y & 4) >> 2); return (float(v) + .5) / 64.; }
+bool melts(float k) { if (k < .5) return false; float g = grain(gl_FragCoord.xy); return k < 16.5 ? g > k / 16. : g < (k - 16.) / 16.; }
+
 layout(location = 0) out vec4 oCol;   // paint, ink strength
 layout(location = 1) out vec4 oInfo;  // octahedral normal, id, kind (0 sky, .5 sea, 1 solid)
 void put(vec3 c, vec3 n, float id, float ink, float kind) {
@@ -54,12 +59,12 @@ void put(vec3 c, vec3 n, float id, float ink, float kind) {
 }
 /* the dark under the van: deepest where the tyres touch, soft below the floor, gone when it jumps */
 float dark(vec2 r, vec2 a, vec2 box, vec2 tyre) { vec2 b = abs(vec2(dot(r, vec2(a.y, -a.x)), dot(r, a))), q = max(b - box, 0.), t = (b - tyre) * vec2(1., .72); return .56 * exp(-dot(q, q) * 7.) + .66 * exp(-dot(t, t) * 13.); }
-vec3 beneath(vec3 c, vec3 p, vec3 n, float wob) { if (n.y < .55) return c; vec2 r = p.xz - uBeam.xy; float k = 0.; if (dot(r, r) < 8.) k = dark(r, uBeam.zw, vec2(.62, 1.62), vec2(.90, 1.28)) * smoothstep(.75, .12, uVanY - textureLod(uField, uBeam.xy / ${SIZE}. + .5, 0.).r);
+vec3 beneath(vec3 c, vec3 p, vec3 n, float wob) { if (n.y < .55) return c; vec2 r = p.xz - uBeam.xy; float k = 0.; if (dot(r, r) < 8.) k = dark(r, uBeam.zw, vec2(.62, 1.62), vec2(.90, 1.28)) * smoothstep(.75, .12, uVanY - textureLod(uField, uBeam.xy / SPAN + .5, 0.).r);
   for (int i = 0; i < 3; i++) { r = p.xz - uCars[i].xy; if (dot(r, r) < 7.) k = max(k, dark(r, uCars[i].zw, vec2(.50, 1.30), vec2(.72, 1.08))); } /* and under the others on the road */
-  if (k < .01 || abs(p.y - textureLod(uField, p.xz / ${SIZE}. + .5, 0.).r) > .24) return c; return c * mix(vec3(1.), vec3(.30, .27, .40), min(k * (1. + wob * .5), .80)); }
+  if (k < .01 || abs(p.y - textureLod(uField, p.xz / SPAN + .5, 0.).r) > .24) return c; return c * mix(vec3(1.), vec3(.30, .27, .40), min(k * (1. + wob * .5), .80)); }
 // Evening light of the villages: lanterns, windows and garlands, baked as pools on the plan of the island.
-vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { c = beneath(c, p, n, wob); if (uGlow < .3) return c; c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.62, .82, 1.12), uNight * .46); /* moonlight takes the colour out, lamps put it back */ vec2 q = (p.xz + n.xz * 1.6) / ${SIZE}. + .5; float g = textureLod(uLane, q, 0.).g;
-  float up = p.y - textureLod(uField, q, 0.).r - 1.6, on = p.y - textureLod(uField, (p.xz - n.xz * 4.) / ${SIZE}. + .5, 0.).r - 1.6; if (abs(on) < abs(up)) up = on; /* a house on a cliff stands on the rock behind it */ g *= exp(-up * up / (up > 0. ? 14. : 30.)) * (.72 + .28 * n.y) * smoothstep(.3, 1., uGlow);
+vec3 lamplit(vec3 c, vec3 p, vec3 n, float wob) { c = beneath(c, p, n, wob); if (uGlow < .3) return c; c = mix(c, dot(c, vec3(.3, .59, .11)) * vec3(.62, .82, 1.12), uNight * .46); /* moonlight takes the colour out, lamps put it back */ vec2 q = (p.xz + n.xz * 1.6) / SPAN + .5; float g = textureLod(uLane, q, 0.).g;
+  float up = p.y - textureLod(uField, q, 0.).r - 1.6, on = p.y - textureLod(uField, (p.xz - n.xz * 4.) / SPAN + .5, 0.).r - 1.6; if (abs(on) < abs(up)) up = on; /* a house on a cliff stands on the rock behind it */ g *= exp(-up * up / (up > 0. ? 14. : 30.)) * (.72 + .28 * n.y) * smoothstep(.3, 1., uGlow);
   // the headlights of the van
   vec2 r = p.xz - uBeam.xy; float f = dot(r, uBeam.zw), s = abs(dot(r, vec2(uBeam.w, -uBeam.z))), h = p.y - uVanY - .8, w = .9 + max(f, 0.) * .30, b = exp(-pow(s / w, 2.) * 1.3) * smoothstep(1.7, 3.6, f) * exp(-max(f, 0.) / 44.) * exp(-h * h / (6. + max(f, 0.) * .5)) * mix(max(dot(n.xz, -uBeam.zw), 0.) * .9 + .1, 1., n.y * n.y) * 2.3 * mix(.45, 1., uNight) * smoothstep(.6, 1., uGlow);
   if (b > .01) { /* pale twin cones, soft at the rim, so the road reads far ahead */ float twin = .72 + .28 * exp(-pow((s - w * .45) / (w * .4), 2.)), q2 = smoothstep(.0, .9, b * twin + wob * .10); float pale = mix(1., .42, smoothstep(.14, .46, dot(c, vec3(.33)))); /* pale stone keeps its joints instead of burning out */ vec3 l = c * (1. + q2 * pale * vec3(1.75, 1.55, .95)) + q2 * vec3(.05, .042, .02); c = mix(l, .52 + .36 * (1. - exp((.52 - l) / .36)), step(.52, l)) * mix(vec3(1.), vec3(1.02, .98, .84), q2); }

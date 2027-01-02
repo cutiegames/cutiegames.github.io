@@ -23,7 +23,7 @@ export function dolphin() {
 }
 /** Every pod keeps to a long loop off its own shore; splashes are left in world.splashes as [x, z, size]. */
 export function pods({ world, fly, homes, outward }) {
-  const N = 5, AIR = 0.30, T = 3.3, SPEED = 5.6, splashes = (world.splashes = []), pods = [];
+  const N = 8, AIR = 0.30, T = 3.3, SPEED = 5.6, splashes = (world.splashes = []), pods = [];
   for (let k = 0; k < N; k++) {
     const h = homes[(k * 2) % 9], [ux, uz] = outward[(k * 2) % 9]; let off = 46; const deep = (o) => { for (let a = 0; a < 12; a++) { const u = o + Math.cos(a / 12 * TAU) * 10, v = Math.sin(a / 12 * TAU) * 40; if (world.heightAt(h[0] + ux * u - uz * v, h[1] + uz * u + ux * v) > -3) return false; } return true; };
     while (off < 130 && !deep(off)) off += 6; pods.push({ hx: h[0] + ux * off, hz: h[1] + uz * off, x: h[0] + ux * off, z: h[1] + uz * off, ux, uz, near: 0, a: hash(k + 3) * TAU, t: 0 });
